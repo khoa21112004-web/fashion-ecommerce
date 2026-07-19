@@ -1,0 +1,6 @@
+@DKPL_Sports_HostAddress = http://localhost:5111
+
+GET {{DKPL_Sports_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

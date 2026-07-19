@@ -1,0 +1,356 @@
+@{
+    ViewData["Title"] = "Đổi / Trả Hàng";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<style>
+    .dt-wrap {
+        display: grid;
+        grid-template-columns: 1fr 420px;
+        gap: 16px;
+        height: calc(100vh - 170px);
+    }
+
+    .panel {
+        background: #fff;
+        border-radius: 10px;
+        border: 1px solid #dee2e6;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .filter-bar {
+        display: flex;
+        gap: 4px;
+        margin-bottom: 14px;
+        background: #fff;
+        padding: 4px;
+        border-radius: 10px;
+        border: 1px solid #dee2e6;
+        width: fit-content;
+    }
+
+    .ftab {
+        padding: 5px 14px;
+        border-radius: 7px;
+        font-size: 13px;
+        color: #6c757d;
+        cursor: pointer;
+        border: none;
+        background: none;
+        transition: all .15s;
+        font-weight: 500;
+    }
+
+        .ftab.active {
+            background: #007bff;
+            color: #fff;
+        }
+
+    .ret-item {
+        padding: 14px 16px;
+        border-bottom: 1px solid #f0f0f0;
+        cursor: pointer;
+        transition: background .12s;
+    }
+
+        .ret-item:hover { background: #f8f9fa; }
+        .ret-item.selected { background: #e8f0fe; border-left: 3px solid #007bff; }
+
+    .badge-status {
+        font-size: 11px;
+        padding: 3px 9px;
+        border-radius: 20px;
+        font-weight: 600;
+    }
+
+    .badge-pending    { background: #fff3cd; color: #856404; }
+    .badge-approved   { background: #d1e7dd; color: #0a3622; }
+    .badge-rejected   { background: #f8d7da; color: #842029; }
+    .badge-completed  { background: #cfe2ff; color: #084298; }
+
+    .badge-type-return   { background: #ffe5d0; color: #9c4221; }
+    .badge-type-exchange { background: #d0f0e0; color: #1a6642; }
+
+    .detail-panel { padding: 20px; overflow-y: auto; }
+
+    .img-thumb {
+        width: 80px; height: 80px;
+        object-fit: cover;
+        border-radius: 8px;
+        border: 1px solid #dee2e6;
+        margin-right: 8px;
+        cursor: pointer;
+    }
+
+    .list-area { overflow-y: auto; flex: 1; }
+
+    .empty-state {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        color: #adb5bd;
+        gap: 8px;
+    }
+</style>
+
+<div class="p-4">
+    <div class="d-flex align-items-center justify-content-between mb-3">
+        <div>
+            <h4 class="mb-0 fw-bold"><i class="fas fa-exchange-alt text-primary me-2"></i>Quản lý Đổi / Trả Hàng</h4>
+            <small class="text-muted">Xem và xử lý yêu cầu đổi hoặc trả hàng từ khách hàng</small>
+        </div>
+    </div>
+
+    <div class="filter-bar">
+        <button class="ftab active" onclick="setFilter('all', this)">Tất cả</button>
+        <button class="ftab" onclick="setFilter('pending', this)">Chờ duyệt <span class="badge bg-warning text-dark ms-1" id="cnt-pending"></span></button>
+        <button class="ftab" onclick="setFilter('approved', this)">Đã duyệt</button>
+        <button class="ftab" onclick="setFilter('rejected', this)">Từ chối</button>
+        <button class="ftab" onclick="setFilter('completed', this)">Hoàn tất</button>
+    </div>
+
+    <div class="dt-wrap">
+        <!-- Danh sách yêu cầu -->
+        <div class="panel">
+            <div class="p-3 border-bottom d-flex align-items-center gap-2">
+                <input type="text" id="searchBox" class="form-control form-control-sm" placeholder="Tìm tên khách, mã đơn..." oninput="renderList()" />
+            </div>
+            <div class="list-area" id="retList">
+                <div class="empty-state"><i class="fas fa-spinner fa-spin fa-2x"></i><span>Đang tải...</span></div>
+            </div>
+        </div>
+
+        <!-- Chi tiết yêu cầu -->
+        <div class="panel" id="detailPanel">
+            <div class="detail-panel empty-state">
+                <i class="fas fa-mouse-pointer fa-2x"></i>
+                <span>Chọn một yêu cầu để xem chi tiết</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal xem ảnh phóng to -->
+<div class="modal fade" id="imgModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content bg-transparent border-0">
+            <img id="imgModalSrc" src="" class="img-fluid rounded" style="max-height:80vh;object-fit:contain;" />
+        </div>
+    </div>
+</div>
+
+<script>
+    let allReturns = [];
+    let currentFilter = 'all';
+    let selectedId = null;
+    const BASE = window.location.origin;
+
+    async function loadAll() {
+        try {
+            const token = localStorage.getItem('staffAccessToken') || sessionStorage.getItem('staffAccessToken') || '';
+            const res = await fetch(`${BASE}/api/admin/returns`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (!res.ok) throw new Error('Lỗi tải dữ liệu');
+            const data = await res.json();
+            allReturns = Array.isArray(data) ? data : (data.data ?? []);
+            updateCountBadge();
+            renderList();
+        } catch (e) {
+            document.getElementById('retList').innerHTML = `<div class="empty-state text-danger"><i class="fas fa-exclamation-triangle fa-2x"></i><span>${e.message}</span></div>`;
+        }
+    }
+
+    function updateCountBadge() {
+        const cnt = allReturns.filter(r => r.status === 'pending').length;
+        const el = document.getElementById('cnt-pending');
+        el.textContent = cnt > 0 ? cnt : '';
+        el.classList.toggle('d-none', cnt === 0);
+
+        const badge = document.getElementById('returnBadge');
+        if (badge) { badge.textContent = cnt > 0 ? cnt : ''; badge.classList.toggle('d-none', cnt === 0); }
+    }
+
+    function setFilter(f, btn) {
+        currentFilter = f;
+        document.querySelectorAll('.ftab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderList();
+    }
+
+    function renderList() {
+        const search = (document.getElementById('searchBox').value || '').toLowerCase();
+        const filtered = allReturns.filter(r => {
+            const matchStatus = currentFilter === 'all' || r.status === currentFilter;
+            const matchSearch = !search ||
+                (r.tenKhachHang || '').toLowerCase().includes(search) ||
+                (r.orderId || '').toLowerCase().includes(search) ||
+                (r.id || '').toLowerCase().includes(search);
+            return matchStatus && matchSearch;
+        });
+
+        if (filtered.length === 0) {
+            document.getElementById('retList').innerHTML = `<div class="empty-state"><i class="fas fa-inbox fa-2x"></i><span>Không có yêu cầu</span></div>`;
+            return;
+        }
+
+        document.getElementById('retList').innerHTML = filtered.map(r => `
+            <div class="ret-item ${r.id === selectedId ? 'selected' : ''}" onclick="selectReturn('${r.id}')">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <span class="fw-semibold">${r.tenKhachHang || 'N/A'}</span>
+                        <span class="text-muted ms-2" style="font-size:12px;">• Đơn #${(r.orderId || '').substring(0,8).toUpperCase()}</span>
+                    </div>
+                    <div class="d-flex gap-1 align-items-center">
+                        <span class="badge-status badge-type-${r.returnType === 'exchange' ? 'exchange' : 'return'}">${r.returnType === 'exchange' ? 'Đổi hàng' : 'Trả hàng'}</span>
+                        <span class="badge-status badge-${r.status}">${statusLabel(r.status)}</span>
+                    </div>
+                </div>
+                <div class="text-muted mt-1" style="font-size:12px;">
+                    <i class="fas fa-clock me-1"></i>${formatDate(r.createdAt)}
+                    ${r.phone ? `<span class="ms-2"><i class="fas fa-phone me-1"></i>${r.phone}</span>` : ''}
+                </div>
+                <div class="text-truncate mt-1" style="font-size:12px;color:#555;">${r.reason || ''}</div>
+            </div>
+        `).join('');
+    }
+
+    function selectReturn(id) {
+        selectedId = id;
+        renderList();
+        const r = allReturns.find(x => x.id === id);
+        if (!r) return;
+
+        const images = parseImages(r.images);
+        const items = (r.items || []);
+
+        document.getElementById('detailPanel').innerHTML = `
+            <div class="detail-panel">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <div>
+                        <h6 class="mb-1 fw-bold">${r.tenKhachHang || 'Khách hàng'}</h6>
+                        <span class="text-muted" style="font-size:13px;">${r.phone || ''}</span>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <span class="badge-status badge-type-${r.returnType === 'exchange' ? 'exchange' : 'return'}">${r.returnType === 'exchange' ? '🔄 Đổi hàng' : 'Trả hàng'}</span>
+                        <span class="badge-status badge-${r.status}">${statusLabel(r.status)}</span>
+                    </div>
+                </div>
+
+                <div class="mb-3 p-3 rounded" style="background:#f8f9fa;font-size:13px;">
+                    <div class="mb-1"><strong>Mã đơn:</strong> #${(r.orderId || '').substring(0,8).toUpperCase()}</div>
+                    <div class="mb-1"><strong>Ngày gửi:</strong> ${formatDate(r.createdAt)}</div>
+                    ${r.updatedAt ? `<div class="mb-1"><strong>Cập nhật:</strong> ${formatDate(r.updatedAt)}</div>` : ''}
+                    <div class="mb-1"><strong>Tổng đơn:</strong> ${formatVnd(r.orderTotal)}</div>
+                </div>
+
+                ${items.length > 0 ? `
+                <div class="mb-3">
+                    <div class="fw-semibold mb-2" style="font-size:13px;">Sản phẩm trong đơn:</div>
+                    ${items.map(i => `
+                        <div class="d-flex justify-content-between align-items-center py-1" style="font-size:13px;border-bottom:1px solid #f0f0f0;">
+                            <span>${i.tenSanPham || 'Sản phẩm'}${i.size ? ` (${i.size})` : ''}</span>
+                            <span class="text-muted">x${i.quantity} • ${formatVnd(i.price)}</span>
+                        </div>
+                    `).join('')}
+                </div>` : ''}
+
+                <div class="mb-3 p-3 rounded border" style="font-size:13px;">
+                    <div class="fw-semibold mb-1">Lý do:</div>
+                    <div>${r.reason || '—'}</div>
+                </div>
+
+                ${images.length > 0 ? `
+                <div class="mb-3">
+                    <div class="fw-semibold mb-2" style="font-size:13px;">Ảnh minh chứng:</div>
+                    <div class="d-flex flex-wrap gap-2">
+                        ${images.map(url => `<img src="${resolveUrl(url)}" class="img-thumb" onclick="showImg('${resolveUrl(url)}')" />`).join('')}
+                    </div>
+                </div>` : ''}
+
+                ${r.adminNote ? `
+                <div class="mb-3 p-3 rounded" style="background:#fff3cd;font-size:13px;">
+                    <div class="fw-semibold mb-1"><i class="fas fa-note-sticky me-1"></i>Ghi chú admin:</div>
+                    <div>${r.adminNote}</div>
+                </div>` : ''}
+
+                ${r.status === 'pending' || r.status === 'approved' ? `
+                <div class="border-top pt-3 mt-2">
+                    <div class="fw-semibold mb-2" style="font-size:13px;">Xử lý yêu cầu:</div>
+                    <textarea id="adminNote" class="form-control form-control-sm mb-2" rows="2" placeholder="Ghi chú cho khách (không bắt buộc)...">${r.adminNote || ''}</textarea>
+                    <div class="d-flex gap-2 flex-wrap">
+                        ${r.status === 'pending' ? `
+                        <button class="btn btn-success btn-sm" onclick="updateStatus('${r.id}','approved')"><i class="fas fa-check me-1"></i>Duyệt yêu cầu</button>
+                        <button class="btn btn-danger btn-sm" onclick="updateStatus('${r.id}','rejected')"><i class="fas fa-times me-1"></i>Từ chối</button>
+                        ` : ''}
+                        ${r.status === 'approved' ? `
+                        <button class="btn btn-primary btn-sm" onclick="updateStatus('${r.id}','completed')"><i class="fas fa-flag-checkered me-1"></i>Hoàn tất xử lý</button>
+                        <button class="btn btn-danger btn-sm" onclick="updateStatus('${r.id}','rejected')"><i class="fas fa-times me-1"></i>Từ chối</button>
+                        ` : ''}
+                    </div>
+                </div>` : ''}
+            </div>
+        `;
+    }
+
+    async function updateStatus(id, status) {
+        const adminNote = (document.getElementById('adminNote')?.value || '').trim();
+        const token = localStorage.getItem('staffAccessToken') || sessionStorage.getItem('staffAccessToken') || '';
+        try {
+            const res = await fetch(`${BASE}/api/returns/${id}/status`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify({ status, adminNote: adminNote || null })
+            });
+            const data = await res.json();
+            if (!res.ok) { alert(data?.message || data?.error || 'Lỗi cập nhật'); return; }
+
+            const idx = allReturns.findIndex(r => r.id === id);
+            if (idx !== -1) {
+                allReturns[idx].status = status;
+                allReturns[idx].adminNote = adminNote || allReturns[idx].adminNote;
+                allReturns[idx].updatedAt = new Date().toISOString();
+            }
+            updateCountBadge();
+            renderList();
+            selectReturn(id);
+        } catch (e) { alert('Lỗi kết nối: ' + e.message); }
+    }
+
+    function showImg(url) {
+        document.getElementById('imgModalSrc').src = url;
+        new bootstrap.Modal(document.getElementById('imgModal')).show();
+    }
+
+    function parseImages(json) {
+        try { return JSON.parse(json || '[]'); } catch { return []; }
+    }
+
+    function resolveUrl(url) {
+        if (!url) return '';
+        if (url.startsWith('http')) return url;
+        return BASE + url;
+    }
+
+    function statusLabel(s) {
+        return { pending: 'Chờ duyệt', approved: 'Đã duyệt', rejected: 'Từ chối', completed: 'Hoàn tất' }[s] || s;
+    }
+
+    function formatDate(d) {
+        if (!d) return '—';
+        const dt = new Date(d);
+        return `${dt.getDate().toString().padStart(2,'0')}/${(dt.getMonth()+1).toString().padStart(2,'0')}/${dt.getFullYear()} ${dt.getHours().toString().padStart(2,'0')}:${dt.getMinutes().toString().padStart(2,'0')}`;
+    }
+
+    function formatVnd(n) {
+        if (!n) return '—';
+        return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(n);
+    }
+
+    loadAll();
+    setInterval(loadAll, 30000);
+</script>

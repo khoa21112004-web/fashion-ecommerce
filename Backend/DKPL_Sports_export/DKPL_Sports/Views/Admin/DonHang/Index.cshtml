@@ -1,0 +1,497 @@
+@{
+	ViewData["Title"] = "Đơn Hàng";
+	Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<style>
+	.dh-wrap {
+		display: grid;
+		grid-template-columns: 1fr 380px;
+		gap: 16px;
+		height: calc(100vh - 170px);
+	}
+
+	.panel {
+		background: #fff;
+		border-radius: 10px;
+		border: 1px solid #dee2e6;
+		overflow: hidden;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.filter-bar {
+		display: flex;
+		gap: 4px;
+		margin-bottom: 14px;
+		background: #fff;
+		padding: 4px;
+		border-radius: 10px;
+		border: 1px solid #dee2e6;
+		width: fit-content;
+	}
+
+	.ftab {
+		padding: 5px 14px;
+		border-radius: 7px;
+		font-size: 13px;
+		color: #6c757d;
+		cursor: pointer;
+		border: none;
+		background: none;
+		transition: all .15s;
+		font-weight: 500;
+	}
+
+		.ftab.active {
+			background: #007bff;
+			color: #fff;
+		}
+
+		.ftab:hover:not(.active) {
+			background: #f0f0f0;
+		}
+
+	.orders-tbl {
+		width: 100%;
+		border-collapse: collapse;
+	}
+
+		.orders-tbl thead th {
+			position: sticky;
+			top: 0;
+			background: #f8f9fa;
+			padding: 10px 12px;
+			font-size: 12px;
+			color: #6c757d;
+			text-align: left;
+			border-bottom: 1px solid #dee2e6;
+			z-index: 1;
+		}
+
+		.orders-tbl td {
+			padding: 11px 12px;
+			border-bottom: 1px solid #f0f0f0;
+			font-size: 13px;
+			vertical-align: middle;
+		}
+
+	.order-row {
+		cursor: pointer;
+		transition: background .1s;
+	}
+
+		.order-row:hover td, .order-row.active td {
+			background: #e8f4fd;
+		}
+
+	.st {
+		display: inline-block;
+		padding: 2px 10px;
+		border-radius: 20px;
+		font-size: 11.5px;
+		font-weight: 600;
+		white-space: nowrap;
+	}
+
+	.st-pending {
+		background: #fff3cd;
+		color: #856404;
+	}
+
+	.st-confirmed {
+		background: #cce5ff;
+		color: #004085;
+	}
+
+	.st-shipping {
+		background: #e2d9f3;
+		color: #4a2d8d;
+	}
+
+	.st-delivered {
+		background: #d4edda;
+		color: #155724;
+	}
+
+	.st-cancelled {
+		background: #f8d7da;
+		color: #721c24;
+	}
+
+	.st-review {
+		background: #d6d8db;
+		color: #383d41;
+	}
+
+	.detail-panel {
+		overflow-y: auto;
+		padding: 18px;
+	}
+
+	.info-block {
+		background: #f8f9fa;
+		border-radius: 8px;
+		padding: 14px;
+		margin-bottom: 12px;
+	}
+
+		.info-block h6 {
+			font-size: 12px;
+			color: #6c757d;
+			font-weight: 600;
+			text-transform: uppercase;
+			letter-spacing: .5px;
+			margin-bottom: 10px;
+			display: flex;
+			align-items: center;
+			gap: 6px;
+		}
+
+	.info-row {
+		display: flex;
+		justify-content: space-between;
+		font-size: 13px;
+		margin-bottom: 5px;
+	}
+
+		.info-row span:first-child {
+			color: #6c757d;
+		}
+
+	.items-tbl {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 12.5px;
+	}
+
+		.items-tbl th {
+			background: #f8f9fa;
+			padding: 7px 10px;
+			text-align: left;
+			font-size: 11px;
+			color: #6c757d;
+			border-bottom: 1px solid #dee2e6;
+		}
+
+		.items-tbl td {
+			padding: 8px 10px;
+			border-bottom: 1px solid #f0f0f0;
+		}
+
+	.total-row td {
+		font-weight: 700;
+		background: #f0f0f0;
+	}
+
+	.cancel-box {
+		background: #fff5f5;
+		border: 1px solid #f5c2c7;
+		border-radius: 8px;
+		padding: 12px;
+		margin-bottom: 12px;
+		font-size: 13px;
+	}
+
+	.empty-detail {
+		flex: 1;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex-direction: column;
+		gap: 10px;
+		color: #adb5bd;
+	}
+
+	.huy-section {
+		display: none;
+		background: #fff5f5;
+		border-radius: 8px;
+		padding: 14px;
+		margin-top: 10px;
+		border: 1px solid #f5c2c7;
+	}
+
+		.huy-section label {
+			font-size: 13px;
+			font-weight: 600;
+			color: #721c24;
+		}
+</style>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+	<h4 class="mb-0"><i class="fas fa-shopping-bag text-primary me-2"></i>Quản Lý Đơn Hàng</h4>
+	<div class="d-flex gap-2" id="statsBar"></div>
+</div>
+
+<div class="filter-bar" id="filterBar">
+	<button class="ftab active" data-status="" onclick="filterStatus(this, '')">Tất cả</button>
+	<button class="ftab" data-status="pending" onclick="filterStatus(this, 'pending')">⏳ Chờ xác nhận</button>
+	<button class="ftab" data-status="confirmed" onclick="filterStatus(this, 'confirmed')">✅ Đã xác nhận</button>
+	<button class="ftab" data-status="shipping" onclick="filterStatus(this, 'shipping')">🚚 Đang giao</button>
+	<button class="ftab" data-status="delivered" onclick="filterStatus(this, 'delivered')">📦 Đã giao</button>
+	<button class="ftab" data-status="cancelled" onclick="filterStatus(this, 'cancelled')">❌ Hủy đơn</button>
+</div>
+
+<div class="dh-wrap">
+	<div class="panel">
+		<div style="overflow-y:auto;flex:1">
+			<table class="orders-tbl">
+				<thead>
+					<tr>
+						<th>Mã đơn</th>
+						<th>Khách hàng</th>
+						<th>Ngày đặt</th>
+						<th>Voucher</th>
+						<th>Tổng tiền</th>
+						<th>Trạng thái</th>
+						<th>Thao tác</th>
+					</tr>
+				</thead>
+				<tbody id="orderTbody"><tr><td colspan="7" class="text-center py-4 text-muted">Đang tải...</td></tr></tbody>
+			</table>
+		</div>
+	</div>
+	<div class="panel">
+		<div class="empty-detail" id="detailEmpty">
+			<i class="fas fa-file-alt fa-3x opacity-25"></i>
+			<div>Chọn đơn hàng để xem chi tiết</div>
+		</div>
+		<div class="detail-panel d-none" id="detailPanel"></div>
+	</div>
+</div>
+
+<!-- Modal cập nhật trạng thái -->
+<div class="modal fade" id="modalStatus" tabindex="-1">
+	<div class="modal-dialog">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h5 class="modal-title"><i class="fas fa-sync-alt me-1 text-primary"></i>Cập nhật trạng thái</h5>
+				<button class="btn-close" data-bs-dismiss="modal"></button>
+			</div>
+			<div class="modal-body">
+				<input type="hidden" id="msOrderId">
+				<div class="mb-3">
+					<label class="form-label fw-semibold">Trạng thái mới</label>
+					<select class="form-select" id="msStatus" onchange="checkHuy()">
+						<option value="pending">⏳ Chờ xác nhận</option>
+						<option value="confirmed">✅ Đã xác nhận</option>
+						<option value="shipping">🚚 Đang giao</option>
+						<option value="delivered">📦 Đã giao</option>
+						<option value="cancelled">❌ Hủy đơn</option>
+					</select>
+				</div>
+				<div class="huy-section" id="huySection">
+					<div class="mb-3">
+						<label class="form-label fw-semibold text-danger">Lý do hủy <span class="text-danger">*</span></label>
+						<select class="form-select" id="msLyDo">
+							<option value="">-- Chọn lý do --</option>
+							<option>Khách hàng yêu cầu hủy</option>
+							<option>Hết hàng</option>
+							<option>Không liên lạc được với khách</option>
+							<option>Địa chỉ giao hàng không hợp lệ</option>
+							<option>Khác</option>
+						</select>
+					</div>
+					<div class="mb-0">
+						<label class="form-label fw-semibold text-danger">Tin nhắn gửi khách hàng</label>
+						<textarea class="form-control" id="msMessage" rows="3" placeholder="VD: Xin lỗi bạn, đơn hàng của bạn đã bị hủy do..."></textarea>
+						<div class="text-muted" style="font-size:11.5px;margin-top:4px"><i class="fas fa-info-circle me-1"></i>Tin nhắn sẽ được gửi cho khách qua hệ thống chat</div>
+					</div>
+				</div>
+			</div>
+			<div class="modal-footer">
+				<button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+				<button class="btn btn-primary btn-sm" onclick="saveStatus()"><i class="fas fa-save me-1"></i>Cập nhật</button>
+			</div>
+		</div>
+	</div>
+</div>
+
+@section Scripts {
+	<script>
+		let allOrders = [], currentFilter = '', currentOrderId = null;
+
+		const STATUS_LABEL = { pending:'Chờ xác nhận', confirmed:'Đã xác nhận', shipping:'Đang giao', delivered:'Đã giao', cancelled:'Hủy đơn', review:'Đánh giá' };
+		const STATUS_CLASS = { pending:'st-pending', confirmed:'st-confirmed', shipping:'st-shipping', delivered:'st-delivered', cancelled:'st-cancelled', review:'st-review' };
+		const NEXT_STATUS = { pending:'confirmed', confirmed:'shipping', shipping:'delivered' };
+
+		function applyStatusSequence(currentStatus) {
+			const allowed = new Set([currentStatus]);
+			if (NEXT_STATUS[currentStatus]) allowed.add(NEXT_STATUS[currentStatus]);
+			if (['pending', 'confirmed', 'shipping'].includes(currentStatus)) allowed.add('cancelled');
+
+			document.querySelectorAll('#msStatus option').forEach(opt => {
+				opt.disabled = !allowed.has(opt.value);
+			});
+
+			document.getElementById('msStatus').value = NEXT_STATUS[currentStatus] || currentStatus || 'pending';
+		}
+
+		function voucherBadge(voucher) {
+			if (!voucher || !voucher.code) return '<span class="text-muted">—</span>';
+			return `<span class="badge bg-success">${voucher.code}</span>`;
+		}
+
+		async function loadOrders() {
+			const res = await fetch('/api/admin/orders');
+			allOrders = await res.json();
+			renderOrders(allOrders);
+			renderStats(allOrders);
+		}
+
+		function renderStats(orders) {
+			const pending = orders.filter(o => o.status === 'pending').length;
+			document.getElementById('statsBar').innerHTML = `
+				<span class="badge bg-secondary">${orders.length} đơn</span>
+				${pending > 0 ? `<span class="badge bg-warning text-dark">${pending} chờ xử lý</span>` : ''}`;
+		}
+
+				function renderOrders(orders) {
+			const tbody = document.getElementById('orderTbody');
+			if (!orders.length) { tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-muted">Không có đơn hàng</td></tr>'; return; }
+			tbody.innerHTML = orders.map(o => `
+				<tr class="order-row ${o.id === currentOrderId ? 'active' : ''}" onclick="loadDetail('${o.id}')" data-id="${o.id}">
+					<td><strong style="font-size:12px">${o.id.substring(0,8)}...</strong></td>
+					<td><div class="fw-semibold" style="font-size:13px">${o.tenKhachHang||'Khách'}</div><div class="text-muted" style="font-size:11.5px">${o.phone||''}</div></td>
+					<td style="font-size:12px">${o.createdAt ? new Date(o.createdAt).toLocaleDateString('vi-VN') : '—'}</td>
+					<td>${voucherBadge(o.voucher)}</td>
+					<td><strong>${(o.total||0).toLocaleString('vi-VN')} đ</strong></td>
+					<td><span class="st ${STATUS_CLASS[o.status]||'st-pending'}">${STATUS_LABEL[o.status]||o.status}</span></td>
+					<td>
+						${o.status === 'delivered'
+							? `<button class="btn btn-sm btn-secondary" disabled title="Đơn đã giao không thể sửa"><i class="fas fa-lock"></i></button>`
+							: `<button class="btn btn-sm btn-outline-success" onclick="event.stopPropagation();openUpdateModal('${o.id}','${o.status||''}')"><i class="fas fa-edit"></i></button>`
+						}
+					</td>
+				</tr>`).join('');
+		}
+
+		function filterStatus(btn, status) {
+			currentFilter = status;
+			document.querySelectorAll('.ftab').forEach(b => b.classList.toggle('active', b === btn));
+			const filtered = status ? allOrders.filter(o => o.status === status) : allOrders;
+			renderOrders(filtered);
+		}
+
+				async function loadDetail(id) {
+			currentOrderId = id;
+			document.querySelectorAll('.order-row').forEach(r => r.classList.toggle('active', r.dataset.id === id));
+			document.getElementById('detailEmpty').classList.add('d-none');
+			document.getElementById('detailPanel').classList.remove('d-none');
+			document.getElementById('detailPanel').innerHTML = '<div class="text-center py-4 text-muted">Đang tải...</div>';
+
+			const res = await fetch(`/api/admin/orders/${id}`);
+			const o = await res.json();
+
+			const cancelInfo = o.status === 'cancelled' ? `<div class="cancel-box"><i class="fas fa-ban me-1 text-danger"></i><strong>Đơn đã bị hủy</strong></div>` : '';
+
+			// Khóa nút nếu status là delivered
+			const actionButton = o.status === 'delivered'
+				? `<button class="btn btn-secondary btn-sm" disabled><i class="fas fa-lock me-1"></i>Đã chốt đơn</button>`
+				: `<button class="btn btn-primary btn-sm" onclick="openUpdateModal('${o.id}','${o.status||''}')"><i class="fas fa-edit me-1"></i>Cập nhật</button>`;
+
+			document.getElementById('detailPanel').innerHTML = `
+				<div class="d-flex justify-content-between align-items-center mb-3">
+					<div>
+						<div class="fw-bold" style="font-size:15px">#${o.id.substring(0,12)}...</div>
+						<span class="st ${STATUS_CLASS[o.status]||''} mt-1 d-inline-block">${STATUS_LABEL[o.status]||o.status}</span>
+					</div>
+					${actionButton}
+				</div>
+				${cancelInfo}
+				<div class="info-block">
+					<h6><i class="fas fa-user"></i>Thông tin khách</h6>
+					<div class="info-row"><span>Tên:</span><strong>${o.tenKhachHang||'—'}</strong></div>
+					<div class="info-row"><span>SĐT:</span><span>${o.phone||'—'}</span></div>
+					<div class="info-row"><span>Email:</span><span>${o.email||'—'}</span></div>
+				</div>
+				<div class="info-block">
+					<h6><i class="fas fa-info-circle"></i>Thông tin đơn</h6>
+					<div class="info-row"><span>Ngày đặt:</span><span>${o.createdAt ? new Date(o.createdAt).toLocaleString('vi-VN') : '—'}</span></div>
+					<div class="info-row"><span>Thanh toán:</span><span>${o.paymentMethod||'—'}</span></div>
+					<div class="info-row"><span>Voucher:</span><strong>${o.voucher?.code || '—'}</strong></div>
+					<div class="info-row"><span>Địa chỉ:</span><span>${o.diaChiGiao||'—'}</span></div>
+					<div class="info-row"><span>Giao dự kiến:</span><span>${o.expectedDelivery ? new Date(o.expectedDelivery).toLocaleDateString('vi-VN') : '—'}</span></div>
+				</div>
+				<div class="info-block">
+					<h6><i class="fas fa-list"></i>Sản phẩm</h6>
+					<table class="items-tbl">
+						<thead><tr><th>Tên SP</th><th>Size/Màu</th><th>SL</th><th>Đơn giá</th><th>T.Tiền</th></tr></thead>
+						<tbody>${(o.items||[]).map(i => `<tr>
+							<td>${i.tenSanPham||'—'}</td>
+							<td>${[i.size,i.color].filter(Boolean).join('/')}</td>
+							<td>${i.quantity}</td>
+							<td>${(i.price||0).toLocaleString('vi-VN')} đ</td>
+							<td><strong>${(i.thanhTien||0).toLocaleString('vi-VN')} đ</strong></td>
+						</tr>`).join('')}</tbody>
+						<tfoot><tr class="total-row"><td colspan="4">Tổng cộng</td><td><strong>${(o.total||0).toLocaleString('vi-VN')} đ</strong></td></tr></tfoot>
+					</table>
+				</div>`;
+		}
+
+				function openUpdateModal(id, currentStatus) {
+			// Chặn ngay từ đầu nếu đơn đã giao
+			if (currentStatus === 'delivered') {
+				alert('Đơn hàng đã được giao thành công, không thể thay đổi trạng thái!');
+				return;
+			}
+
+			document.getElementById('msOrderId').value = id;
+			applyStatusSequence(currentStatus || 'pending');
+			document.getElementById('msLyDo').value = '';
+			document.getElementById('msMessage').value = '';
+			checkHuy();
+			new bootstrap.Modal(document.getElementById('modalStatus')).show();
+		}
+
+		function checkHuy() {
+			const isHuy = document.getElementById('msStatus').value === 'cancelled';
+			document.getElementById('huySection').style.display = isHuy ? 'block' : 'none';
+		}
+
+				async function saveStatus() {
+					const id = document.getElementById('msOrderId').value;
+					const status = document.getElementById('msStatus').value;
+					const lyDo = document.getElementById('msLyDo').value;
+					const message = document.getElementById('msMessage').value.trim();
+
+					if (status === 'cancelled' && !lyDo) { alert('Vui lòng chọn lý do hủy!'); return; }
+
+					try {
+						const res = await fetch(`/api/admin/orders/${id}/status`, {
+							method: 'PATCH',
+							headers: { 'Content-Type': 'application/json' },
+							body: JSON.stringify({ status, lyDoHuy: lyDo || null, messageKhach: message || null })
+						});
+
+						const data = await res.json();
+
+						if (data.success) {
+							bootstrap.Modal.getInstance(document.getElementById('modalStatus')).hide();
+							showToast('Cập nhật trạng thái thành công!');
+							await loadOrders();
+							if (currentOrderId) loadDetail(currentOrderId);
+						} else {
+							// Hiển thị lỗi chi tiết từ server thay vì thông báo chung chung
+							alert('Lỗi từ Server: ' + (data.errorDetail || data.message || 'Có lỗi xảy ra!'));
+							console.error("Chi tiết API trả về:", data);
+						}
+					} catch (err) {
+						alert('Lỗi mạng hoặc server không phản hồi: ' + err.message);
+						console.error(err);
+					}
+				}
+
+		function showToast(msg) {
+			const t = document.createElement('div');
+			t.className = 'position-fixed bottom-0 end-0 m-3 alert alert-success shadow';
+			t.style.cssText = 'z-index:9999;min-width:220px';
+			t.innerHTML = `<i class="fas fa-check-circle me-2"></i>${msg}`;
+			document.body.appendChild(t);
+			setTimeout(() => t.remove(), 3000);
+		}
+
+		loadOrders();
+	</script>
+}

@@ -1,0 +1,179 @@
+﻿@{
+	ViewData["Title"] = "Quản lý Voucher";
+	Layout = "~/Views/Shared/_Layout.cshtml"; // Đảm bảo trỏ đúng đường dẫn Layout của bạn
+}
+
+<div class="container-fluid">
+	<div class="d-flex justify-content-between align-items-center mb-4">
+		<h2 class="text-brand fw-bold">Quản lý Voucher</h2>
+		<button class="btn btn-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#createVoucherModal">
+			<i class="fas fa-plus me-2"></i> Tạo Voucher Mới
+		</button>
+	</div>
+
+	<div class="card shadow-sm border-0">
+		<div class="card-body">
+			<div class="table-responsive">
+				<table class="table table-hover align-middle" id="voucherTable">
+					<thead class="table-light">
+						<tr>
+							<th>Mã Voucher</th>
+							<th>Giảm giá</th>
+							<th>Đơn tối thiểu</th>
+							<th>Giới hạn</th>
+							<th>Đã dùng</th>
+							<th>Trạng thái</th>
+							<th>Thao tác</th>
+						</tr>
+					</thead>
+					<tbody id="voucherList">
+					</tbody>
+				</table>
+			</div>
+		</div>
+	</div>
+</div>
+
+<div class="modal fade" id="createVoucherModal" tabindex="-1" aria-labelledby="createVoucherModalLabel" aria-hidden="true">
+	<div class="modal-dialog modal-dialog-centered">
+		<div class="modal-content">
+			<div class="modal-header bg-primary text-white">
+				<h5 class="modal-title" id="createVoucherModalLabel"><i class="fas fa-ticket-alt me-2"></i>Thêm Mới Voucher</h5>
+				<button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+			</div>
+			<div class="modal-body">
+				<form id="formCreateVoucher">
+					<div class="mb-3">
+						<label class="form-label fw-bold">Mã Voucher <span class="text-danger">*</span></label>
+						<input type="text" class="form-control text-uppercase" id="vCode" placeholder="VD: SUMMER2026" required>
+					</div>
+
+					<div class="row">
+						<div class="col-md-6 mb-3">
+							<label class="form-label fw-bold">Giảm giá</label>
+							<div class="input-group">
+								<input type="number" class="form-control" id="vDiscount" placeholder="VD: 70 hoặc 50000" required>
+							</div>
+							<small class="text-muted">Nhập 1-100 cho %, nhập trên 100 cho số tiền</small>
+						</div>
+						<div class="col-md-6 mb-3">
+							<label class="form-label fw-bold">Giảm tối đa (Max)</label>
+							<div class="input-group">
+								<input type="number" class="form-control" id="vMaxDiscount" placeholder="VD: 100000">
+							</div>
+						</div>
+					</div>
+
+					<div class="row">
+						<div class="col-md-6 mb-3">
+							<label class="form-label fw-bold">Đơn tối thiểu (Min)</label>
+							<input type="number" class="form-control" id="vMinOrder" placeholder="VD: 200000">
+						</div>
+						<div class="col-md-6 mb-3">
+							<label class="form-label fw-bold">Giới hạn sử dụng</label>
+							<input type="number" class="form-control" id="vUsageLimit" placeholder="Số lượng phát hành">
+						</div>
+					</div>
+
+					<div class="form-check form-switch mt-2">
+						<input class="form-check-input" type="checkbox" id="vIsActive" checked>
+						<label class="form-check-label fw-bold" for="vIsActive">Kích hoạt Voucher</label>
+					</div>
+				</form>
+			</div>
+			<div class="modal-footer bg-light">
+				<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+				<button type="button" class="btn btn-primary" onclick="submitVoucher()">Lưu Voucher</button>
+			</div>
+		</div>
+	</div>
+</div>
+
+@section Scripts {
+	<script>
+				function submitVoucher() {
+			const voucherData = {
+				// Luôn gửi ID trống để thỏa mãn model string Id { get; set; } = null!;
+				id: "",
+				code: $('#vCode').val().trim().toUpperCase(),
+				// 1-100 là %, trên 100 là số tiền cố định. Backend vẫn tự chuẩn hóa 0.7 => 70%.
+				discount: parseFloat($('#vDiscount').val()) || 0,
+				minOrder: parseFloat($('#vMinOrder').val()) || 0,
+				maxDiscount: parseFloat($('#vMaxDiscount').val()) || 0,
+				// Giới hạn dùng nếu không nhập thì để một số rất lớn hoặc 0
+				usageLimit: parseInt($('#vUsageLimit').val()) || 0,
+				usedCount: 0,
+				isActive: $('#vIsActive').is(':checked')
+			};
+
+			console.log("Dữ liệu gửi đi:", voucherData); // Bạn có thể F12 xem dòng này để check
+
+			$.ajax({
+				url: '/api/Voucher', // Đường dẫn POST của bạn
+				type: 'POST',
+				contentType: 'application/json',
+				data: JSON.stringify(voucherData),
+				success: function (res) {
+					alert("Đã lưu thành công!");
+					$('#createVoucherModal').modal('hide');
+					loadVouchers();
+				},
+				error: function (xhr) {
+					// Xem chi tiết lỗi ở đây
+					console.error(xhr.responseText);
+					alert("Lỗi: " + xhr.responseText);
+				}
+			});
+		}
+	</script>
+	<script>
+		$(document).ready(function () {
+			loadVouchers();
+		});
+
+		function loadVouchers() {
+			$.ajax({
+				url: '/api/Voucher/all',
+				type: 'GET',
+				success: function (res) {
+					if (res.success) {
+						let html = '';
+						res.data.forEach(v => {
+							// 1-100 là %, trên 100 là số tiền cố định. Dữ liệu cũ 0.7 được API trả về thành 70.
+							let discountDisplay = v.discount > 0 && v.discount <= 100
+								? v.discount.toLocaleString() + '%'
+								: (v.discount || 0).toLocaleString() + 'đ';
+
+							// Badge trạng thái
+							let statusBadge = v.isActive
+								? '<span class="badge bg-success">Đang chạy</span>'
+								: '<span class="badge bg-danger">Tạm dừng</span>';
+
+							html += `
+								<tr>
+									<td><strong class="text-primary">${v.code}</strong></td>
+									<td>${discountDisplay}</td>
+									<td>${v.minOrder?.toLocaleString() || 0}đ</td>
+									<td>${v.usageLimit || '∞'}</td>
+									<td>
+										<div class="progress" style="height: 10px; width: 100px;">
+											<div class="progress-bar" role="progressbar" style="width: ${(v.usedCount / (v.usageLimit || 1) * 100)}%"></div>
+										</div>
+										<small>${v.usedCount} lượt</small>
+									</td>
+									<td>${statusBadge}</td>
+									<td>
+										<button class="btn btn-sm btn-outline-danger" onclick="deleteVoucher('${v.id}')">
+											<i class="fas fa-trash"></i>
+										</button>
+									</td>
+								</tr>
+							`;
+						});
+						$('#voucherList').html(html);
+					}
+				}
+			});
+		}
+	</script>
+}

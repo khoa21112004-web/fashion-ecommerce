@@ -1,0 +1,309 @@
+@{
+    ViewData["Title"] = "Kho Hàng";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<style>
+    .kho-wrap { display: grid; grid-template-columns: 320px 1fr; gap: 16px; height: calc(100vh - 130px); }
+    .panel { background: #fff; border-radius: 10px; border: 1px solid #dee2e6; overflow: hidden; display: flex; flex-direction: column; }
+    .panel-header { padding: 12px 16px; border-bottom: 1px solid #dee2e6; background: #f8f9fa; }
+    .panel-body { flex: 1; overflow-y: auto; }
+    .sp-item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid #f0f0f0; cursor: pointer; transition: background .15s; }
+    .sp-item:hover, .sp-item.active { background: #e8f4fd; }
+    .sp-item.warn { border-left: 3px solid #ffc107; }
+    .sp-avatar { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; background: #e9ecef; display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0; }
+    .sp-info { flex:1; min-width:0; }
+    .sp-name { font-weight:600; font-size:13.5px; white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+    .sp-meta { font-size:12px; color:#6c757d; }
+    .sp-stock { font-size:12px; }
+    .alert-sap-het { background:#fff3cd; border:1px solid #ffc107; border-radius:8px; padding:12px 14px; margin-bottom:16px; font-size:13px; }
+    .alert-sap-het strong { color:#856404; }
+    .chip { display:inline-block; background:#ffeaa7; border:1px solid #fdcb6e; border-radius:12px; padding:2px 8px; font-size:11.5px; margin:2px; color:#6c5307; }
+    .chip.critical { background:#fde8e8; border-color:#e74c3c; color:#7f0000; }
+    .detail-wrap { padding:20px; overflow-y:auto; height:100%; }
+    .detail-img { width:80px;height:80px;object-fit:cover;border-radius:8px;background:#eee;display:flex;align-items:center;justify-content:center;font-size:32px; }
+    .variant-table { width:100%; border-collapse:collapse; margin-top:12px; }
+    .variant-table th { background:#f8f9fa; padding:9px 12px; font-size:12px; color:#6c757d; text-align:left; border-bottom:1px solid #dee2e6; }
+    .variant-table td { padding:9px 12px; border-bottom:1px solid #f0f0f0; font-size:13px; }
+    .variant-table tr.row-warn td { background:#fffbeb; }
+    .stock-ok { background:#d4edda;color:#155724;border-radius:20px;padding:2px 9px;font-size:11px;font-weight:600; }
+    .stock-low { background:#fff3cd;color:#856404;border-radius:20px;padding:2px 9px;font-size:11px;font-weight:600; }
+    .stock-out { background:#f8d7da;color:#721c24;border-radius:20px;padding:2px 9px;font-size:11px;font-weight:600; }
+    .empty-state { display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:#adb5bd;gap:10px; }
+    .stat-row { display:flex;gap:12px;margin-bottom:16px; }
+    .stat-card { background:#fff;border:1px solid #dee2e6;border-radius:10px;padding:12px 18px;text-align:center;flex:1; }
+    .stat-card .num { font-size:22px;font-weight:700;color:#007bff; }
+    .stat-card .lbl { font-size:11px;color:#6c757d; }
+</style>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0"><i class="fas fa-warehouse text-primary me-2"></i>Kho Hàng</h4>
+</div>
+
+<div class="stat-row">
+    <div class="stat-card"><div class="num" id="statSP">—</div><div class="lbl">Sản phẩm</div></div>
+    <div class="stat-card"><div class="num" id="statTon">—</div><div class="lbl">Tổng tồn kho</div></div>
+    <div class="stat-card"><div class="num text-warning" id="statSapHet">—</div><div class="lbl">Biến thể sắp hết</div></div>
+</div>
+
+<div id="alertSapHet" class="alert-sap-het d-none">
+    <strong><i class="fas fa-exclamation-triangle me-1"></i>Cảnh báo sắp hết hàng:</strong>
+    <div id="alertChips" class="mt-1"></div>
+</div>
+
+<div class="kho-wrap">
+    <!-- Trái: danh sách SP -->
+    <div class="panel">
+        <div class="panel-header">
+            <input class="form-control form-control-sm" id="searchSP" placeholder="🔍 Tìm sản phẩm..." oninput="filterSP()">
+        </div>
+        <div class="panel-body" id="spList">
+            <div class="text-center py-4 text-muted">Đang tải...</div>
+        </div>
+    </div>
+    <!-- Phải: chi tiết -->
+    <div class="panel">
+        <div id="detailEmpty" class="empty-state">
+            <i class="fas fa-hand-pointer fa-3x"></i>
+            <div>Chọn sản phẩm để xem chi tiết</div>
+        </div>
+        <div id="detailContent" class="detail-wrap d-none"></div>
+    </div>
+</div>
+
+<!-- Modal nhập hàng -->
+<div class="modal fade" id="modalImport" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fas fa-dolly me-1 text-success"></i>Nhập hàng</h5>
+                <button class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Biến thể <span class="text-danger">*</span></label>
+                    <select class="form-select" id="miVariant"></select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Số lượng nhập <span class="text-danger">*</span></label>
+                    <input class="form-control" id="miQty" type="number" min="1" placeholder="VD: 50">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+                <button class="btn btn-success btn-sm" onclick="saveNhapHang()"><i class="fas fa-check me-1"></i>Nhập hàng</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal tạo biến thể -->
+<div class="modal fade" id="modalVariant" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fas fa-plus-circle me-1 text-primary"></i>Tạo biến thể mới</h5>
+                <button class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="mvProductId">
+                <div class="mb-3"><label class="form-label fw-semibold">Size <span class="text-danger">*</span></label>
+                    <input class="form-control" id="mvSize" placeholder="VD: S, M, L, 38, 39..."></div>
+                <div class="mb-3"><label class="form-label fw-semibold">Màu</label>
+                    <input class="form-control" id="mvColor" placeholder="VD: Đỏ, Xanh..."></div>
+                <div class="mb-3"><label class="form-label fw-semibold">Giá bán (VNĐ) <span class="text-danger">*</span></label>
+                    <input class="form-control" id="mvPrice" type="number" min="0" placeholder="350000"></div>
+                <div class="mb-3"><label class="form-label fw-semibold">Số lượng tồn <span class="text-danger">*</span></label>
+                    <input class="form-control" id="mvQty" type="number" min="0" placeholder="100"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+                <button class="btn btn-primary btn-sm" onclick="saveBienThe()"><i class="fas fa-save me-1"></i>Lưu</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+let allProducts = [], currentId = null;
+let currentProductDetail = null;
+
+async function loadProducts() {
+    try {
+        const res = await fetch('/api/khohang/products');
+        allProducts = await res.json();
+        renderList(allProducts);
+        updateStats(allProducts);
+        loadSapHet();
+    } catch(e) { console.error(e); }
+}
+
+function updateStats(products) {
+    document.getElementById('statSP').textContent = products.length;
+    document.getElementById('statTon').textContent = products.reduce((s,p) => s + (p.tongTonKho||0), 0).toLocaleString('vi-VN');
+}
+
+async function loadSapHet() {
+    const res = await fetch('/api/khohang/sap-het');
+    const items = await res.json();
+    document.getElementById('statSapHet').textContent = items.length;
+    if (items.length > 0) {
+        document.getElementById('alertSapHet').classList.remove('d-none');
+        document.getElementById('alertChips').innerHTML = items.map(i =>
+            `<span class="chip ${i.soLuong <= 3 ? 'critical' : ''}">${i.tenSanPham} - ${i.size||''} ${i.color||''}: <strong>${i.soLuong}</strong></span>`
+        ).join('');
+    }
+}
+
+function renderList(products) {
+    const el = document.getElementById('spList');
+    if (!products.length) { el.innerHTML = '<div class="text-center py-4 text-muted">Không có sản phẩm</div>'; return; }
+    el.innerHTML = products.map(p => `
+        <div class="sp-item ${p.coSapHet ? 'warn' : ''} ${p.id === currentId ? 'active' : ''}" data-id="${p.id}" data-name="${(p.name||'').toLowerCase()}" onclick="loadDetail('${p.id}')">
+            <div class="sp-avatar">${p.firstImage ? `<img src="${p.firstImage}" style="width:44px;height:44px;object-fit:cover;border-radius:8px;">` : '👟'}</div>
+            <div class="sp-info">
+                <div class="sp-name">${p.name||'—'}</div>
+                <div class="sp-meta">${p.brandName||''} ${p.categoryName ? '· '+p.categoryName : ''}</div>
+                <div class="sp-stock"><i class="fas fa-boxes text-muted me-1"></i>Tồn: <strong>${p.tongTonKho||0}</strong> <span class="text-muted">(${p.sooBienThe} biến thể)</span> ${p.coSapHet ? '<i class="fas fa-exclamation-triangle text-warning ms-1"></i>' : ''}</div>
+            </div>
+        </div>`).join('');
+}
+
+function filterSP() {
+    const q = document.getElementById('searchSP').value.toLowerCase();
+    const filtered = allProducts.filter(p => (p.name||'').toLowerCase().includes(q));
+    renderList(filtered);
+}
+
+async function loadDetail(id) {
+    currentId = id;
+    document.querySelectorAll('.sp-item').forEach(el => el.classList.toggle('active', el.dataset.id === id));
+    document.getElementById('detailEmpty').classList.add('d-none');
+    document.getElementById('detailContent').classList.remove('d-none');
+    document.getElementById('detailContent').innerHTML = '<div class="text-center py-4 text-muted">Đang tải...</div>';
+
+    const res = await fetch(`/api/khohang/products/${id}`);
+    const sp = await res.json();
+    currentProductDetail = sp;
+
+    const lowItems = sp.bienThe.filter(b => b.soLuongTon < 10);
+    document.getElementById('detailContent').innerHTML = `
+        <div class="d-flex align-items-start gap-3 mb-3 pb-3 border-bottom">
+            <div class="detail-img">${sp.images?.[0] ? `<img src="${sp.images[0]}" style="width:80px;height:80px;object-fit:cover;border-radius:8px;">` : '👟'}</div>
+            <div>
+                <h5 class="fw-bold mb-1">${sp.name}</h5>
+                <div class="mb-1"><span class="badge bg-primary bg-opacity-10 text-primary">${sp.categoryName||''}</span> <span class="badge bg-success bg-opacity-10 text-success">${sp.brandName||''}</span></div>
+                <div class="text-muted" style="font-size:13px">Tổng tồn kho: <strong class="text-dark">${sp.tongTonKho}</strong></div>
+            </div>
+        </div>
+        ${lowItems.length ? `<div class="alert alert-warning py-2 px-3 mb-3" style="font-size:13px"><i class="fas fa-exclamation-triangle me-1"></i>Cảnh báo: ${lowItems.map(b=>`Size <strong>${b.size||''}</strong>${b.color?' - '+b.color:''} còn <strong>${b.soLuongTon}</strong>`).join(', ')}</div>` : ''}
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="fw-bold mb-0"><i class="fas fa-list me-1 text-primary"></i>Biến thể</h6>
+            <div class="d-flex gap-2">
+                <button class="btn btn-success btn-sm" onclick="openModalImport()"><i class="fas fa-dolly me-1"></i>Nhập hàng</button>
+                <button class="btn btn-primary btn-sm" onclick="openModalVariant('${sp.id}')"><i class="fas fa-plus me-1"></i>Tạo biến thể</button>
+            </div>
+        </div>
+        <table class="variant-table">
+            <thead><tr><th>Size</th><th>Màu</th><th>Giá bán</th><th>Tồn kho</th><th>Trạng thái</th><th></th></tr></thead>
+            <tbody id="variantTbody">
+                ${sp.bienThe.map(b => variantRow(b)).join('')}
+            </tbody>
+        </table>`;
+}
+
+function variantRow(b) {
+    const q = b.soLuongTon;
+    const badge = q === 0 ? `<span class="stock-out">Hết</span>` : q < 10 ? `<span class="stock-low">Sắp hết</span>` : `<span class="stock-ok">Còn hàng</span>`;
+    return `<tr class="${q < 10 ? 'row-warn' : ''}">
+        <td><strong>${b.size||'—'}</strong></td>
+        <td>${b.color||'—'}</td>
+        <td>${(b.price||0).toLocaleString('vi-VN')} đ</td>
+        <td><strong>${q}</strong></td>
+        <td>${badge}</td>
+        <td class="text-end"><button class="btn btn-outline-success btn-sm" onclick="openModalImport('${b.id}')"><i class="fas fa-plus me-1"></i>Nhập</button></td>
+    </tr>`;
+}
+
+function openModalImport(variantId) {
+    if (!currentProductDetail || !currentProductDetail.bienThe?.length) {
+        alert('Sản phẩm chưa có biến thể để nhập hàng.');
+        return;
+    }
+    const select = document.getElementById('miVariant');
+    select.innerHTML = currentProductDetail.bienThe.map(v => `
+        <option value="${v.id}" ${v.id === variantId ? 'selected' : ''}>
+            ${v.size || '—'} ${v.color ? ' - ' + v.color : ''} | Tồn: ${v.soLuongTon || 0} | Giá: ${(v.price || 0).toLocaleString('vi-VN')} đ
+        </option>
+    `).join('');
+    document.getElementById('miQty').value = '';
+    new bootstrap.Modal(document.getElementById('modalImport')).show();
+}
+
+async function saveNhapHang() {
+    const variantId = document.getElementById('miVariant').value;
+    const soLuong = parseInt(document.getElementById('miQty').value);
+
+    if (!variantId || Number.isNaN(soLuong) || soLuong <= 0) {
+        alert('Vui lòng chọn biến thể và nhập số lượng lớn hơn 0.');
+        return;
+    }
+
+    const res = await fetch('/api/khohang/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ variantId, soLuong })
+    });
+    const data = await res.json();
+
+    if (!res.ok || data.success === false) {
+        alert(data.message || data.detail || 'Nhập hàng thất bại.');
+        return;
+    }
+
+    bootstrap.Modal.getInstance(document.getElementById('modalImport')).hide();
+    showToast(`Đã nhập thêm ${data.imported || soLuong} sản phẩm.`);
+    await loadProducts();
+    if (currentId) await loadDetail(currentId);
+}
+
+function openModalVariant(productId) {
+    document.getElementById('mvProductId').value = productId;
+    ['mvSize','mvColor','mvPrice','mvQty'].forEach(id => document.getElementById(id).value = '');
+    new bootstrap.Modal(document.getElementById('modalVariant')).show();
+}
+
+async function saveBienThe() {
+    const productId = document.getElementById('mvProductId').value;
+    const size = document.getElementById('mvSize').value.trim();
+    const color = document.getElementById('mvColor').value.trim();
+    const price = parseFloat(document.getElementById('mvPrice').value);
+    const soLuong = parseInt(document.getElementById('mvQty').value);
+
+    if (!size || !price || isNaN(soLuong)) { alert('Vui lòng nhập đủ Size, Giá bán và Số lượng!'); return; }
+
+    const res = await fetch('/api/khohang/variants', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productId, size, color, price, soLuong })
+    });
+    const data = await res.json();
+    bootstrap.Modal.getInstance(document.getElementById('modalVariant')).hide();
+    document.getElementById('variantTbody')?.insertAdjacentHTML('beforeend', variantRow(data));
+    showToast('Tạo biến thể thành công!');
+    loadProducts();
+}
+
+function showToast(msg) {
+    const t = document.createElement('div');
+    t.className = 'position-fixed bottom-0 end-0 m-3 alert alert-success shadow';
+    t.style.cssText = 'z-index:9999;min-width:220px;animation:fadeIn .3s';
+    t.innerHTML = `<i class="fas fa-check-circle me-2"></i>${msg}`;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 3000);
+}
+
+loadProducts();
+</script>
+}

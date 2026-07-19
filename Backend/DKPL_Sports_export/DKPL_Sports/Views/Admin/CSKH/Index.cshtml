@@ -1,0 +1,444 @@
+@{
+    ViewData["Title"] = "CSKH";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<style>
+    .chat-wrap { display:grid; grid-template-columns:290px 1fr; height:calc(100vh - 130px); border:1px solid #dee2e6; border-radius:10px; overflow:hidden; background:#fff; }
+    .chat-list { border-right:1px solid #dee2e6; display:flex; flex-direction:column; }
+    .chat-list-search { padding:10px; border-bottom:1px solid #dee2e6; }
+    .chat-list-body { overflow-y:auto; flex:1; }
+    .conv-item { display:flex; align-items:center; gap:10px; padding:12px 14px; border-bottom:1px solid #f0f0f0; cursor:pointer; transition:background .1s; }
+    .conv-item:hover, .conv-item.active { background:#e8f4fd; }
+    .conv-item.unread { background:#f0f7ff; }
+    .conv-avatar { width:40px;height:40px;border-radius:50%;background:#007bff;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;flex-shrink:0;position:relative; }
+    .conv-avatar.online::after { content:'';position:absolute;bottom:1px;right:1px;width:10px;height:10px;background:#28a745;border:2px solid #fff;border-radius:50%; }
+    .conv-info { flex:1; min-width:0; }
+    .conv-name { font-weight:600; font-size:13px; }
+    .conv-preview { font-size:12px; color:#6c757d; white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+    .conv-time { font-size:10px;color:#adb5bd;margin-top:1px; }
+    .unread-dot { width:10px;height:10px;background:#007bff;border-radius:50%;flex-shrink:0; }
+    .unread-count { background:#dc3545;color:#fff;border-radius:12px;padding:1px 7px;font-size:11px;font-weight:700;flex-shrink:0; }
+    .chat-main { display: grid; grid-template-rows: auto 1fr auto; height: calc(100vh - 120px); background:#fff; overflow: hidden; border-left: 1px solid #dee2e6; }
+    .chat-topbar { padding:12px 16px; border-bottom:1px solid #dee2e6; background:#f8f9fa; display:flex; align-items:center; gap:12px; }
+    .chat-topbar-avatar { width:36px;height:36px;border-radius:50%;background:#007bff;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px; }
+    .chat-messages { overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px; background:#f8fafc; scroll-behavior: smooth; }
+    /* Tùy chỉnh thanh cuộn cho đẹp */
+    .chat-messages::-webkit-scrollbar { width: 6px; }
+    .chat-messages::-webkit-scrollbar-track { background: transparent; }
+    .chat-messages::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+    .chat-messages::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    
+    /* Nút cuộn xuống nhanh */
+    #scrollToBottomBtn {
+        position: absolute;
+        bottom: 80px;
+        right: 20px;
+        width: 35px;
+        height: 35px;
+        background: #007bff;
+        color: white;
+        border-radius: 50%;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        z-index: 10;
+        transition: all 0.3s;
+    }
+    #scrollToBottomBtn:hover { background: #0056b3; transform: scale(1.1); }
+    
+    .msg { margin-bottom: 12px; max-width: 85%; }
+    .msg.staff { margin-left: auto; align-items: flex-end; }
+    .msg.khach { margin-right: auto; align-items: flex-start; }
+    .bubble { padding: 10px 16px; border-radius: 18px; font-size: 14px; line-height: 1.4; word-wrap: break-word; white-space: pre-wrap; display: inline-block; position: relative; }
+    .msg.staff .bubble { background: #007bff; color: white; border-bottom-right-radius: 4px; }
+    .msg.khach .bubble { background: #f1f0f0; color: #333; border-bottom-left-radius: 4px; }
+    .bubble.image { padding: 6px; background: transparent !important; }
+    .bubble.image img { max-width: 240px; max-height: 300px; border-radius: 12px; display: block; object-fit: cover; }
+    .msg-time { font-size:10px;color:#adb5bd;margin-top:3px;padding:0 4px; }
+    .chat-input-wrap { padding:10px 14px; border-top:1px solid #dee2e6; display:flex; gap:8px; align-items:flex-end; }
+    .chat-textarea { flex:1;resize:none;border:1px solid #dee2e6;border-radius:10px;padding:9px 13px;font-size:13.5px;max-height:100px; }
+    .chat-textarea:focus { outline:none;border-color:#007bff; }
+    .chat-empty-state { flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;color:#adb5bd; }
+</style>
+
+<audio id="notifSound" src="https://assets.mixkit.co/active_storage/sfx/2358/2358-preview.mp3" preload="auto"></audio>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0"><i class="fas fa-headset text-primary me-2"></i>Chăm Sóc Khách Hàng</h4>
+    <div class="d-flex gap-2">
+        <span class="badge bg-secondary" id="badgeStatus">Đang kết nối...</span>
+        <span class="badge bg-success" id="badgeOnline">0 online</span>
+        <span class="badge bg-danger" id="badgeChuaDoc">0 chưa đọc</span>
+    </div>
+</div>
+
+<div class="chat-wrap">
+    <!-- Danh sách hội thoại -->
+    <div class="chat-list">
+        <div class="chat-list-search">
+            <input class="form-control form-control-sm" id="searchConv" placeholder="🔍 Tìm khách hàng..." oninput="filterConv()">
+        </div>
+        <div class="chat-list-body" id="convList">
+            <div class="text-center py-4 text-muted small">Đang tải...</div>
+        </div>
+    </div>
+
+    <!-- Khu vực chat -->
+    <div class="chat-main" id="chatMain">
+        <div class="chat-empty-state" id="chatEmptyState">
+            <i class="fas fa-comments fa-4x opacity-25"></i>
+            <div>Chọn khách hàng để bắt đầu hỗ trợ</div>
+        </div>
+        <div id="chatActive" class="d-none" style="display:flex!important;flex-direction:column;flex:1;overflow:hidden">
+            <div class="chat-topbar" id="chatTopbar"></div>
+            <div class="chat-messages" id="chatMessages"></div>
+            <div id="scrollToBottomBtn" onclick="scrollToBottom()"><i class="fas fa-chevron-down"></i></div>
+            <div class="chat-input-wrap">
+                <textarea id="msgInput" class="chat-textarea" rows="2" placeholder="Nhập tin nhắn... (Enter để gửi)" onkeydown="handleKey(event)"></textarea>
+                <button class="btn btn-primary" onclick="sendMsg()" style="border-radius:10px;padding:9px 16px"><i class="fas fa-paper-plane"></i></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js"></script>
+<script>
+let allConvs = [], currentUserId = null;
+let connection = null, staffToken = '';
+let displayedMsgIds = new Set();
+
+async function initSignalR() {
+    try {
+        const tokenRes = await fetch('/api/cskh/staff-token');
+        const tokenData = await tokenRes.json();
+        staffToken = tokenData.token || '';
+    } catch(e) { console.warn('Không lấy được staff token:', e); }
+
+    if (!staffToken) { console.error('Thiếu staff token'); return; }
+
+    connection = new signalR.HubConnectionBuilder()
+        .withUrl("/chatHub", { accessTokenFactory: () => staffToken })
+        .withAutomaticReconnect([0, 2000, 5000, 10000])
+        .build();
+
+    connection.onreconnecting(error => {
+        updateStatus(false, "Đang kết nối lại...");
+    });
+
+    connection.onreconnected(connectionId => {
+        updateStatus(true, "Đã kết nối");
+        loadConversations();
+    });
+
+    connection.on('ReceiveMessage', (data) => {
+        const cid = data.conversationId || data.ConversationId;
+        const isFromStaff = data.isFromStaff || data.IsFromStaff;
+
+        // 1. Nếu đang mở khung chat của người này, thêm tin nhắn ngay và đánh dấu đã đọc
+        if (cid === currentUserId) {
+            appendMsg(data);
+            if (!isFromStaff) {
+                if (connection.state === signalR.HubConnectionState.Connected) {
+                    connection.invoke('MarkAsRead', currentUserId);
+                }
+                fetch(`/api/chat/read/${cid}`, { method: 'POST' }).catch(() => {});
+            }
+        }
+        
+        // 2. Cập nhật danh sách bên trái
+        let conv = allConvs.find(c => c.userId === cid);
+        if (conv) {
+            conv.tinNhanCuoi = data.content || data.Content;
+            conv.thoiGianCuoi = data.createdAt || data.CreatedAt;
+            
+            // CHỈ tăng số báo đỏ nếu KHÔNG phải staff gửi và KHÔNG đang mở chat với người này
+            if (!isFromStaff && cid !== currentUserId) {
+                conv.soChuaDoc = (conv.soChuaDoc || 0) + 1;
+                document.getElementById('notifSound')?.play().catch(() => {});
+            } else if (cid === currentUserId) {
+                conv.soChuaDoc = 0; // Đảm bảo luôn bằng 0 nếu đang mở
+            }
+            
+            // Đẩy lên đầu danh sách
+            allConvs = [conv, ...allConvs.filter(c => c.userId !== cid)];
+        } else if (!isFromStaff) {
+            // Khách mới
+            const newConv = {
+                userId: cid,
+                fullName: "Khách mới",
+                tinNhanCuoi: data.content || data.Content,
+                thoiGianCuoi: data.createdAt || data.CreatedAt,
+                soChuaDoc: (cid === currentUserId) ? 0 : 1
+            };
+            allConvs.unshift(newConv);
+            if (cid !== currentUserId) document.getElementById('notifSound')?.play().catch(() => {});
+        }
+        
+        renderConvList(allConvs);
+        updateHeaderBadges();
+    });
+
+    connection.on('UserOnline', (userId) => setOnline(userId, true));
+    connection.on('UserOffline', (userId) => setOnline(userId, false));
+    connection.on('UpdateOnlineCount', (count) => {
+        const badge = document.getElementById('badgeOnline');
+        if (badge) badge.textContent = `${count} online`;
+    });
+
+    connection.on('MessagesRead', (conversationId) => {
+        const conv = allConvs.find(c => c.userId === conversationId);
+        if (conv) {
+            conv.soChuaDoc = 0;
+            renderConvList(allConvs);
+            updateHeaderBadges();
+        }
+    });
+
+    connection.on('ConversationEnded', (conversationId) => {
+        allConvs = allConvs.filter(c => c.userId !== conversationId);
+        if (currentUserId === conversationId) {
+            currentUserId = null;
+            displayedMsgIds.clear();
+            document.getElementById('chatMessages').innerHTML = '';
+            document.getElementById('chatEmptyState').classList.remove('d-none');
+            document.getElementById('chatActive').classList.add('d-none');
+        }
+        renderConvList(allConvs);
+        updateHeaderBadges();
+    });
+
+    try {
+        await connection.start();
+        updateStatus(true);
+    } catch(e) { 
+        updateStatus(false, 'Mất kết nối');
+    }
+
+    connection.onclose(() => updateStatus(false, 'Mất kết nối'));
+}
+
+function updateStatus(online, text) {
+    const el = document.getElementById('connectionStatus');
+    if (!el) return;
+    el.innerHTML = online 
+        ? `<span class="badge bg-success-subtle text-success border border-success-subtle">● Trực tuyến</span>`
+        : `<span class="badge bg-danger-subtle text-danger border border-danger-subtle">● ${text || 'Mất kết nối'}</span>`;
+}
+
+async function loadConversations() {
+    try {
+        const res = await fetch('/api/cskh/conversations');
+        allConvs = await res.json();
+        renderConvList(allConvs);
+        updateHeaderBadges();
+    } catch (e) { console.error('Lỗi tải danh sách chat:', e); }
+}
+
+function updateHeaderBadges() {
+    const unread = allConvs.reduce((s, c) => s + (c.soChuaDoc||0), 0);
+    const badge = document.getElementById('badgeChuaDoc');
+    if (badge) badge.textContent = `${unread} chưa đọc`;
+}
+
+function renderConvList(convs) {
+    const el = document.getElementById('convList');
+    if (!el) return;
+    if (!convs || !convs.length) { 
+        el.innerHTML = '<div class="text-center py-4 text-muted small">Chưa có hội thoại</div>'; 
+        return; 
+    }
+    el.innerHTML = convs.map(c => `
+        <div class="conv-item ${c.soChuaDoc > 0 ? 'unread' : ''} ${c.userId === currentUserId ? 'active' : ''}" data-id="${c.userId}" data-name="${(c.fullName||'').toLowerCase()}" onclick="openConv('${c.userId}')">
+            <div class="conv-avatar ${c.dangOnline ? 'online' : ''}">${(c.fullName||'K')[0].toUpperCase()}</div>
+            <div class="conv-info">
+                <div class="conv-name">${c.fullName||'Khách'}</div>
+                <div class="conv-preview">${c.tinNhanCuoi||'Chưa có tin nhắn'}</div>
+                <div class="conv-time">
+                    ${formatTime(c.thoiGianCuoi)}
+                </div>
+            </div>
+            ${c.soChuaDoc > 0 ? `<span class="unread-count">${c.soChuaDoc}</span>` : ''}
+        </div>`).join('');
+}
+
+function formatTime(time) {
+    if (!time) return '';
+    const date = new Date(time);
+    const now = new Date();
+    const isToday = date.toDateString() === now.toDateString();
+    return date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false });
+}
+
+function filterConv() {
+    const q = document.getElementById('searchConv').value.toLowerCase();
+    document.querySelectorAll('.conv-item').forEach(el => {
+        el.style.display = el.dataset.name.includes(q) ? '' : 'none';
+    });
+}
+
+async function openConv(userId) {
+    currentUserId = userId;
+    document.querySelectorAll('.conv-item').forEach(el => el.classList.toggle('active', el.dataset.id === userId));
+    document.getElementById('chatEmptyState').classList.add('d-none');
+    document.getElementById('chatActive').classList.remove('d-none');
+
+    try {
+        const res = await fetch(`/api/cskh/messages/${userId}`);
+        const data = await res.json();
+
+        document.getElementById('chatTopbar').innerHTML = `
+            <div class="d-flex align-items-center flex-grow-1">
+                <div class="chat-topbar-avatar">${(data.fullName||'K')[0]}</div>
+                <div>
+                    <div class="fw-bold" style="font-size:14px">${data.fullName||'Khách'}</div>
+                    <div class="text-muted" style="font-size:12px">${data.phone||''} ${data.email ? '· '+data.email : ''}</div>
+                </div>
+            </div>
+            <button class="btn btn-outline-danger btn-sm d-flex align-items-center gap-1" onclick="endConversation('${userId}')">
+                <i class="bi bi-x-circle"></i> <span>Kết thúc trò chuyện</span>
+            </button>`;
+
+        const msgBox = document.getElementById('chatMessages');
+        displayedMsgIds.clear();
+        msgBox.innerHTML = data.messages.map(m => {
+            displayedMsgIds.add(m.id || m.Id || m.ID);
+            return msgBubble(m);
+        }).join('');
+        msgBox.scrollTop = msgBox.scrollHeight;
+
+        if (connection?.state === signalR.HubConnectionState.Connected) {
+            connection.invoke('MarkAsRead', userId);
+        }
+        fetch(`/api/chat/read/${userId}`, { method: 'POST' }).catch(() => {});
+
+        const conv = allConvs.find(c => c.userId === userId);
+        if (conv) {
+            conv.soChuaDoc = 0;
+            updateHeaderBadges();
+            renderConvList(allConvs);
+        }
+    } catch (e) { console.error('Lỗi tải tin nhắn:', e); }
+}
+
+async function endConversation(userId) {
+    if (!confirm('Kết thúc trò chuyện sẽ xóa toàn bộ lịch sử tin nhắn với khách hàng này. Tiếp tục?')) return;
+    
+    try {
+        const res = await fetch(`/api/chat/conversation/${userId}`, { 
+            method: 'DELETE',
+            headers: { 'Authorization': 'Bearer ' + staffToken }
+        });
+        if (res.ok) {
+            // Xóa khỏi mảng local
+            allConvs = allConvs.filter(c => c.userId !== userId);
+            
+            // Quay về trạng thái trống
+            currentUserId = null;
+            document.getElementById('chatEmptyState').classList.remove('d-none');
+            document.getElementById('chatActive').classList.add('d-none');
+            
+            renderConvList(allConvs);
+            updateHeaderBadges();
+        } else {
+            const error = await res.text();
+            alert('Lỗi từ Server: ' + error);
+        }
+    } catch (e) { alert('Lỗi khi kết thúc trò chuyện: ' + e.message); }
+}
+
+function msgBubble(m) {
+    const isStaff = m.isFromStaff || m.IsFromStaff || (m.senderId || m.SenderId) === 'staff';
+    const content = m.content || m.Content || '';
+    const messageType = (m.messageType || m.MessageType || 'text').toString().toLowerCase();
+    const looksLikeImagePath = /^\/Data\/chat\/.+\.(jpg|jpeg|png|gif|webp)$/i.test((content || '').trim());
+    const isImage = messageType === 'image' || looksLikeImagePath;
+    const date = new Date(m.createdAt || m.CreatedAt);
+    const timeStr = date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false });
+    const normalizedUrl = (content || '').startsWith('http')
+        ? content
+        : `${window.location.origin}${content || ''}`;
+    const bubbleInner = isImage
+        ? `<img src="${normalizedUrl}" alt="chat-image" loading="lazy" />`
+        : content;
+    return `<div class="msg ${isStaff ? 'staff' : 'khach'} d-flex flex-column ${isStaff ? 'align-items-end' : ''}">
+        <div class="bubble ${isImage ? 'image' : ''}">${bubbleInner}</div>
+        <div class="msg-time">${timeStr}</div>
+    </div>`;
+}
+
+function appendMsg(data) {
+    const id = data.id || data.Id || ('temp_' + Date.now());
+    if (displayedMsgIds.has(id)) return;
+    displayedMsgIds.add(id);
+
+    const msgBox = document.getElementById('chatMessages');
+    if (!msgBox) return;
+    msgBox.insertAdjacentHTML('beforeend', msgBubble(data));
+    
+    const isAtBottom = msgBox.scrollHeight - msgBox.scrollTop - msgBox.clientHeight < 300;
+    const isFromStaff = data.isFromStaff || data.IsFromStaff || (data.senderId || data.SenderId) === 'staff';
+    
+    if (isAtBottom || isFromStaff) {
+        scrollToBottom();
+    }
+}
+
+function scrollToBottom() {
+    const msgBox = document.getElementById('chatMessages');
+    if (msgBox) msgBox.scrollTo({ top: msgBox.scrollHeight, behavior: 'smooth' });
+}
+
+document.getElementById('chatMessages').addEventListener('scroll', function() {
+    const btn = document.getElementById('scrollToBottomBtn');
+    if (!btn) return;
+    btn.style.display = (this.scrollHeight - this.scrollTop - this.clientHeight > 300) ? 'flex' : 'none';
+});
+
+async function sendMsg() {
+    if (!currentUserId) return;
+    const input = document.getElementById('msgInput');
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+
+    try {
+        const res = await fetch('/api/cskh/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userId: currentUserId, content: text })
+        });
+        const data = await res.json();
+        appendMsg({ 
+            id: data.id || data.Id, 
+            content: text, 
+            createdAt: data.createdAt || data.CreatedAt, 
+            isFromStaff: true 
+        });
+    } catch (e) {
+        alert('Lỗi: ' + e.message);
+        input.value = text;
+    }
+}
+
+function handleKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg(); }
+}
+
+function setOnline(userId, online) {
+    const conv = allConvs.find(c => c.userId === userId);
+    if (conv) conv.dangOnline = online;
+    const av = document.querySelector(`.conv-item[data-id="${userId}"] .conv-avatar`);
+    if (av) av.classList.toggle('online', online);
+}
+
+// Khởi chạy
+loadConversations();
+initSignalR();
+setInterval(loadConversations, 60000); // Tự động sync lại danh sách mỗi phút
+</script>
+}

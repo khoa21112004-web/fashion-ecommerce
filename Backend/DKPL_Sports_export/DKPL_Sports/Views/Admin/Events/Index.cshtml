@@ -1,0 +1,1298 @@
+﻿@{
+    ViewData["Title"] = "Quản Lý Sự Kiện Giảm Giá";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Quản Lý Sự Kiện Giảm Giá – DKPL Sports</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+    <style>
+        /* ===== CSS VARIABLES ===== */
+        :root {
+            --bg: #f5f7fb;
+            --surface: #ffffff;
+            --surface2: #f3f4f6;
+            --border: #e5e7eb;
+            --border-s: #d1d5db;
+            --accent: #ff4d1a;
+            --accent-dim: #fff1eb;
+            --accent-glow: #ff4d1a33;
+            --green: #16a34a;
+            --green-dim: #dcfce7;
+            --yellow: #eab308;
+            --yellow-dim: #fef9c3;
+            --text: #111827;
+            --muted: #6b7280;
+            --radius: 10px;
+            --font-head: 'Bebas Neue', sans-serif;
+            --font-body: 'DM Sans', sans-serif;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: var(--font-body);
+            font-size: 14px;
+            min-height: 100vh;
+        }
+
+        /* ===== PAGE HEADER ===== */
+        .page-header {
+            padding: 36px 36px 0;
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .page-header h1 {
+            font-family: var(--font-head);
+            font-size: 42px;
+            letter-spacing: 2px;
+            line-height: 1;
+            color: var(--text);
+        }
+
+        .page-header h1 span { color: var(--accent); }
+
+        .page-header p {
+            color: var(--muted);
+            margin-top: 4px;
+            font-size: 13px;
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            padding: 12px 24px;
+            border-radius: var(--radius);
+            font-family: var(--font-body);
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: background 0.2s, box-shadow 0.2s;
+            white-space: nowrap;
+        }
+
+        .btn-primary:hover {
+            background: #e04010;
+            box-shadow: 0 0 20px var(--accent-glow);
+        }
+
+        /* ===== STATS BAR ===== */
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 12px;
+            padding: 24px 36px;
+        }
+
+        .stat-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 18px 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 2px;
+        }
+
+        .stat-card.orange::before { background: var(--accent); }
+        .stat-card.green::before  { background: var(--green); }
+        .stat-card.yellow::before { background: var(--yellow); }
+        .stat-card.blue::before   { background: #4fc3f7; }
+
+        .stat-label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
+        .stat-value { font-family: var(--font-head); font-size: 32px; margin-top: 4px; }
+        .stat-card.orange .stat-value { color: var(--accent); }
+        .stat-card.green  .stat-value { color: var(--green); }
+        .stat-card.yellow .stat-value { color: var(--yellow); }
+        .stat-card.blue   .stat-value { color: #4fc3f7; }
+
+        /* ===== MAIN LAYOUT ===== */
+        .main {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 420px;
+            gap: 20px;
+            padding: 0 36px 36px;
+        }
+
+        .tbl-wrap {
+            overflow-x: auto;
+            max-width: 100%;
+        }
+
+        .card {
+            min-width: 0;
+        }
+
+        /* ===== MAIN LAYOUT ===== */
+        .main {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 420px;
+            gap: 20px;
+            padding: 0 36px 36px;
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+        }
+
+            /* QUAN TRỌNG: tránh table ép sidebar */
+            .main > div {
+                min-width: 0;
+            }
+
+        .card {
+            min-width: 0;
+        }
+
+        .tbl-wrap {
+            overflow-x: auto;
+            max-width: 100%;
+        }
+
+        /* tránh body bị kéo ngang làm sidebar co */
+        body {
+            overflow-x: hidden;
+        }
+
+        /* fix form bên phải */
+        .form-panel {
+            width: 100%;
+            min-width: 0;
+        }
+
+        /* responsive */
+        @@media (max-width: 1100px) {
+            .main {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* ===== EVENT TABLE ===== */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            overflow: hidden;
+        }
+
+        .card-header {
+            padding: 18px 24px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .card-title {
+            font-family: var(--font-head);
+            font-size: 20px;
+            letter-spacing: 1px;
+        }
+
+        .search-box {
+            background: var(--surface2);
+            border: 1px solid var(--border-s);
+            border-radius: 8px;
+            padding: 8px 14px;
+            color: var(--text);
+            font-family: var(--font-body);
+            font-size: 13px;
+            width: 220px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .search-box:focus { border-color: var(--accent); }
+        .search-box::placeholder { color: var(--muted); }
+
+        /* Table */
+        .tbl-wrap { overflow-x: auto; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        thead th {
+            background: var(--surface2);
+            padding: 12px 16px;
+            text-align: left;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--muted);
+            white-space: nowrap;
+        }
+
+        tbody tr {
+            border-top: 1px solid var(--border);
+            transition: background 0.15s;
+        }
+
+        tbody tr:hover { background: var(--surface2); }
+
+        td {
+            padding: 14px 16px;
+            vertical-align: middle;
+        }
+
+        .event-name {
+            font-weight: 600;
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .event-dot {
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .dot-active   { background: var(--green); box-shadow: 0 0 6px var(--green); }
+        .dot-upcoming { background: var(--yellow); }
+        .dot-ended    { background: var(--muted); }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .badge-active   { background: var(--green-dim);  color: var(--green); }
+        .badge-upcoming { background: var(--yellow-dim); color: var(--yellow); }
+        .badge-ended    { background: #ffffff0a;         color: var(--muted); }
+        .badge-active::before   { content:'⬤ '; font-size:7px; }
+        .badge-upcoming::before { content:'⬤ '; font-size:7px; }
+        .badge-ended::before    { content:'⬤ '; font-size:7px; }
+
+        .product-chips {
+            display: flex;
+            gap: 4px;
+            flex-wrap: wrap;
+            max-width: 260px;
+        }
+
+        .chip {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 240px;
+        }
+
+        .chip-more {
+            background: var(--surface2);
+            color: var(--muted);
+            border: 1px solid var(--border-s);
+            border-radius: 4px;
+            padding: 2px 7px;
+            font-size: 11px;
+        }
+
+        .date-text {
+            font-size: 12px;
+            color: var(--muted);
+            white-space: nowrap;
+        }
+
+        .date-text strong { color: var(--text); display: block; font-size: 13px; }
+
+        /* Action buttons */
+        .action-group { display: flex; gap: 6px; }
+
+        .btn-icon {
+            background: var(--surface2);
+            border: 1px solid var(--border-s);
+            border-radius: 6px;
+            padding: 6px 10px;
+            cursor: pointer;
+            color: var(--muted);
+            font-size: 13px;
+            transition: all 0.15s;
+        }
+
+        .btn-icon:hover { border-color: var(--accent); color: var(--accent); }
+
+        .btn-icon.del:hover { border-color: #ef5350; color: #ef5350; }
+
+        /* Empty state */
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--muted);
+        }
+
+        .empty-state .icon { font-size: 40px; margin-bottom: 12px; opacity: 0.4; }
+        .empty-state p { font-size: 14px; }
+
+        /* ===== CREATE FORM PANEL ===== */
+        .form-panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            display: flex;
+            flex-direction: column;
+            position: sticky;
+            top: 20px;
+            max-height: calc(100vh - 40px);
+        }
+
+        .form-panel .card-header {
+            background: linear-gradient(135deg, var(--accent) 0%, #c03200 100%);
+            border-bottom: none;
+        }
+
+        .form-panel .card-title { color: #fff; }
+
+        .form-body {
+            padding: 20px;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .field { margin-bottom: 16px; }
+
+        label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--muted);
+            margin-bottom: 6px;
+        }
+
+        input[type="text"],
+        input[type="datetime-local"],
+        textarea,
+        select {
+            width: 100%;
+            background: var(--surface2);
+            border: 1px solid var(--border-s);
+            border-radius: 8px;
+            padding: 10px 14px;
+            color: var(--text);
+            font-family: var(--font-body);
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input[type="text"]:focus,
+        input[type="datetime-local"]:focus,
+        textarea:focus,
+        select:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-dim);
+        }
+
+        textarea { resize: vertical; min-height: 64px; }
+
+        /* Product picker */
+        .product-picker {
+            background: var(--surface2);
+            border: 1px solid var(--border-s);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .picker-search-wrap {
+            padding: 8px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .picker-search-wrap input {
+            border: none;
+            background: transparent;
+            padding: 4px 0;
+            flex: 1;
+            font-size: 13px;
+        }
+
+        .picker-search-wrap input:focus { box-shadow: none; border: none; }
+
+        .product-list {
+            max-height: 220px;
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: var(--border-s) transparent;
+        }
+
+        .product-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 9px 14px;
+            cursor: pointer;
+            transition: background 0.12s;
+            border-bottom: 1px solid var(--border);
+            user-select: none;
+        }
+
+        .product-item:last-child { border-bottom: none; }
+        .product-item:hover { background: #ffffff07; }
+        .product-item.selected { background: var(--accent-dim); }
+
+        .product-item input[type="checkbox"] {
+            width: 16px; height: 16px;
+            flex-shrink: 0;
+            accent-color: var(--accent);
+            cursor: pointer;
+        }
+
+        .product-item-info { flex: 1; min-width: 0; }
+        .product-item-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .product-item-price { font-size: 11px; color: var(--muted); }
+
+        .selected-count {
+            padding: 8px 14px;
+            background: var(--accent-dim);
+            font-size: 12px;
+            color: var(--accent);
+            border-top: 1px solid var(--border);
+            font-weight: 600;
+        }
+
+        /* Discount field */
+        .input-group {
+            display: flex;
+            align-items: center;
+            background: var(--surface2);
+            border: 1px solid var(--border-s);
+            border-radius: 8px;
+            overflow: hidden;
+            transition: border-color 0.2s;
+        }
+
+        .input-group:focus-within {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-dim);
+        }
+
+        .input-group input {
+            border: none;
+            background: transparent;
+            flex: 1;
+            padding: 10px 14px;
+        }
+
+        .input-group input:focus { box-shadow: none; }
+
+        .input-addon {
+            padding: 0 14px;
+            color: var(--muted);
+            font-weight: 600;
+            font-size: 13px;
+            background: var(--surface2);
+            height: 100%;
+            display: flex;
+            align-items: center;
+            border-left: 1px solid var(--border);
+        }
+
+        /* Form footer */
+        .form-footer {
+            padding: 16px 20px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn-secondary {
+            background: transparent;
+            border: 1px solid var(--border-s);
+            border-radius: var(--radius);
+            padding: 10px 20px;
+            color: var(--muted);
+            font-family: var(--font-body);
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s;
+            flex: 1;
+        }
+
+        .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+        .btn-submit {
+            background: var(--accent);
+            border: none;
+            border-radius: var(--radius);
+            padding: 10px 20px;
+            color: #fff;
+            font-family: var(--font-body);
+            font-weight: 700;
+            cursor: pointer;
+            flex: 2;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-submit:hover {
+            background: #e04010;
+            box-shadow: 0 0 20px var(--accent-glow);
+        }
+
+        .btn-submit:disabled {
+            background: var(--muted);
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        /* Toast */
+        #toast {
+            position: fixed;
+            bottom: 28px;
+            right: 28px;
+            background: var(--surface2);
+            border: 1px solid var(--border-s);
+            border-radius: var(--radius);
+            padding: 14px 20px;
+            min-width: 280px;
+            box-shadow: 0 8px 32px #00000060;
+            transform: translateY(120%);
+            opacity: 0;
+            transition: all 0.35s cubic-bezier(.2,.8,.4,1);
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        #toast.show { transform: translateY(0); opacity: 1; }
+        #toast.success .ti { color: var(--green); }
+        #toast.error   .ti { color: #ef5350; }
+
+        #toast .ti { font-size: 18px; flex-shrink: 0; }
+        #toast .tm { font-size: 13px; font-weight: 500; }
+
+        /* Edit modal */
+        .modal-overlay {
+            position: fixed; inset: 0;
+            background: #00000090;
+            backdrop-filter: blur(4px);
+            z-index: 999;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-overlay.open { display: flex; }
+
+        .modal {
+            background: var(--surface);
+            border: 1px solid var(--border-s);
+            border-radius: 14px;
+            width: 100%;
+            max-width: 540px;
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            animation: modalIn 0.2s ease;
+        }
+
+        @@keyframes modalIn {
+            from { transform: scale(0.94); opacity: 0; }
+            to   { transform: scale(1);    opacity: 1; }
+        }
+
+        .modal-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .modal-header h2 { font-family: var(--font-head); font-size: 22px; letter-spacing: 1px; }
+
+        .modal-close {
+            background: var(--surface2);
+            border: 1px solid var(--border-s);
+            border-radius: 6px;
+            width: 32px; height: 32px;
+            cursor: pointer;
+            color: var(--muted);
+            font-size: 16px;
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        .modal-close:hover { color: var(--text); border-color: var(--border-s); }
+        .modal-body { padding: 24px; overflow-y: auto; flex: 1; }
+        .modal-footer { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; gap: 10px; }
+
+        /* Divider */
+        .section-divider {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--muted);
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section-divider::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--border);
+        }
+
+        /* Spinner */
+        .spin {
+            width: 16px; height: 16px;
+            border: 2px solid #ffffff40;
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin .6s linear infinite;
+        }
+
+        @@keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Pagination */
+        .pagination {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 6px;
+            padding: 14px 20px;
+            border-top: 1px solid var(--border);
+        }
+
+        .page-btn {
+            background: var(--surface2);
+            border: 1px solid var(--border-s);
+            border-radius: 6px;
+            padding: 5px 10px;
+            color: var(--muted);
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.15s;
+        }
+
+        .page-btn:hover, .page-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    </style>
+</head>
+<body>
+
+<!-- ======= PAGE HEADER ======= -->
+<div class="page-header">
+    <div>
+        <h1>SỰ KIỆN <span>GIẢM GIÁ</span></h1>
+        <p>Quản lý chương trình khuyến mãi & thông báo đến khách hàng</p>
+    </div>
+</div>
+
+<!-- ======= STATS ======= -->
+<div class="stats-bar">
+    <div class="stat-card orange">
+        <div class="stat-label">Tổng sự kiện</div>
+        <div class="stat-value" id="st-total">—</div>
+    </div>
+    <div class="stat-card green">
+        <div class="stat-label">Đang hoạt động</div>
+        <div class="stat-value" id="st-active">—</div>
+    </div>
+    <div class="stat-card yellow">
+        <div class="stat-label">Sắp diễn ra</div>
+        <div class="stat-value" id="st-upcoming">—</div>
+    </div>
+    <div class="stat-card blue">
+        <div class="stat-label">Đã kết thúc</div>
+        <div class="stat-value" id="st-ended">—</div>
+    </div>
+</div>
+
+<!-- ======= MAIN ======= -->
+<div class="main">
+
+    <!-- LEFT: Event Table -->
+    <div>
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">DANH SÁCH SỰ KIỆN</span>
+                <input class="search-box" type="text" id="searchInput" placeholder="🔍  Tìm sự kiện..." oninput="filterTable()" />
+            </div>
+            <div class="tbl-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Tên sự kiện</th>
+                            <th>Trạng thái</th>
+                            <th>Sản phẩm</th>
+                            <th>Bắt đầu</th>
+                            <th>Kết thúc</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="eventTableBody">
+                        <tr>
+                            <td colspan="6">
+                                <div class="empty-state">
+                                    <div class="icon">🎉</div>
+                                    <p>Đang tải dữ liệu...</p>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="pagination" id="pagination"></div>
+        </div>
+    </div>
+
+    <!-- RIGHT: Create Form -->
+    <div>
+        <div class="card form-panel">
+            <div class="card-header">
+                <span class="card-title">🏷️ TẠO SỰ KIỆN MỚI</span>
+            </div>
+            <div class="form-body">
+                <div class="field">
+                    <label>Tên sự kiện</label>
+                    <input type="text" id="f-name" placeholder="VD: FLASH SALE Mùa Hè 50%" />
+                </div>
+
+                <div class="field">
+                    <div class="section-divider">Thời gian</div>
+                    <label>Ngày bắt đầu</label>
+                    <input type="datetime-local" id="f-start" />
+                </div>
+
+                <div class="field">
+                    <label>Ngày kết thúc</label>
+                    <input type="datetime-local" id="f-end" />
+                </div>
+
+                <div class="field">
+                    <div class="section-divider">Sản phẩm giảm giá</div>
+                    <label>Mức giảm (%) áp dụng cho sản phẩm đã chọn</label>
+                    <div class="input-group" style="margin-bottom:10px;">
+                        <input type="number" id="f-discount-percent" min="1" max="100" step="1" placeholder="VD: 15" />
+                        <span class="input-addon">%</span>
+                    </div>
+                    <div class="product-picker">
+                        <div class="picker-search-wrap">
+                            <span style="color:var(--muted)">🔍</span>
+                            <input type="text" id="pickerSearch" placeholder="Tìm sản phẩm..." oninput="filterPicker()" />
+                        </div>
+                        <div class="product-list" id="productList">
+                            <div style="padding:16px;text-align:center;color:var(--muted);font-size:13px">Đang tải sản phẩm...</div>
+                        </div>
+                        <div class="selected-count" id="selectedCount" style="display:none">0 sản phẩm đã chọn</div>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <div class="section-divider">Thông báo</div>
+                    <label>Nội dung thông báo cho khách hàng</label>
+                    <textarea id="f-notif-body" rows="3" placeholder="VD: 🔥 Flash Sale đang diễn ra! Giảm giá đến 50% toàn bộ sản phẩm chọn lọc."></textarea>
+                </div>
+            </div>
+            <div class="form-footer">
+                <button class="btn-secondary" onclick="resetForm()">Làm mới</button>
+                <button class="btn-submit" id="submitBtn" onclick="handleCreateEvent()">
+                    <span id="submitLabel">🚀 TẠO SỰ KIỆN</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ======= EDIT MODAL ======= -->
+<div class="modal-overlay" id="editModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h2>✏️ CHỈNH SỬA SỰ KIỆN</h2>
+            <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="edit-id" />
+            <div class="field">
+                <label>Tên sự kiện</label>
+                <input type="text" id="edit-name" placeholder="Tên sự kiện" />
+            </div>
+            <div class="field">
+                <label>Ngày bắt đầu</label>
+                <input type="datetime-local" id="edit-start" />
+            </div>
+            <div class="field">
+                <label>Ngày kết thúc</label>
+                <input type="datetime-local" id="edit-end" />
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-secondary" onclick="closeModal()">Hủy</button>
+            <button class="btn-submit" onclick="saveEdit()" style="flex:2">💾 LƯU THAY ĐỔI</button>
+        </div>
+    </div>
+</div>
+
+<!-- ======= TOAST ======= -->
+<div id="toast">
+    <span class="ti" id="toast-icon">✓</span>
+    <span class="tm" id="toast-msg"></span>
+</div>
+
+<script>
+    /* ====================================================
+       STATE
+    ================================================== */
+    let allEvents   = [];
+    let allProducts = [];
+    let selectedIds = new Set();
+    let page        = 1;
+    const perPage   = 8;
+
+    /* ====================================================
+       INIT
+    ================================================== */
+    document.addEventListener('DOMContentLoaded', () => {
+        loadProducts();
+        loadEvents();
+    });
+
+    /* ====================================================
+       API HELPERS
+    ================================================== */
+    const getStaffToken = () => localStorage.getItem('staffAccessToken') || '';
+
+    const apiFetch = (url, opts = {}) =>
+        fetch(url, {
+            ...opts,
+            headers: {
+                'Content-Type': 'application/json',
+                ...(getStaffToken() ? { 'Authorization': 'Bearer ' + getStaffToken() } : {}),
+                ...(opts.headers || {})
+            }
+        });
+
+    /* ====================================================
+       LOAD PRODUCTS
+    ================================================== */
+    async function loadProducts() {
+        try {
+            const r = await apiFetch('/api/products');
+            if (!r.ok) throw new Error();
+            allProducts = await r.json();
+            renderPicker(allProducts);
+        } catch {
+            document.getElementById('productList').innerHTML =
+                '<div style="padding:16px;text-align:center;color:var(--muted);font-size:13px">Không tải được sản phẩm</div>';
+        }
+    }
+
+    /* ====================================================
+       RENDER PRODUCT PICKER
+    ================================================== */
+    function renderPicker(list) {
+        const container = document.getElementById('productList');
+        if (!list.length) {
+            container.innerHTML = '<div style="padding:16px;text-align:center;color:var(--muted);font-size:13px">Không có sản phẩm</div>';
+            return;
+        }
+
+        container.innerHTML = list.map(p => {
+            const price = p.productVariants?.length
+                ? Math.min(...p.productVariants.map(v => v.price || 0)).toLocaleString('vi-VN') + 'đ'
+                : '—';
+            const checked = selectedIds.has(p.id);
+            return `
+            <div class="product-item ${checked ? 'selected' : ''}" onclick="toggleProduct('${p.id}', this)">
+                <input type="checkbox" id="chk_${p.id}" ${checked ? 'checked' : ''} onclick="event.stopPropagation(); toggleProduct('${p.id}', this.closest('.product-item'))" />
+                <div class="product-item-info">
+                    <div class="product-item-name">${p.name || '(chưa đặt tên)'}</div>
+                    <div class="product-item-price">Từ ${price}</div>
+                </div>
+            </div>`;
+        }).join('');
+
+        updateSelectedCount();
+    }
+
+    function toggleProduct(id, el) {
+        if (selectedIds.has(id)) {
+            selectedIds.delete(id);
+            el.classList.remove('selected');
+            const chk = el.querySelector('input[type="checkbox"]');
+            if (chk) chk.checked = false;
+        } else {
+            selectedIds.add(id);
+            el.classList.add('selected');
+            const chk = el.querySelector('input[type="checkbox"]');
+            if (chk) chk.checked = true;
+        }
+        updateSelectedCount();
+    }
+
+    function updateSelectedCount() {
+        const el  = document.getElementById('selectedCount');
+        const cnt = selectedIds.size;
+        el.style.display = cnt > 0 ? 'block' : 'none';
+        el.textContent   = `✓  ${cnt} sản phẩm đã chọn`;
+    }
+
+    function filterPicker() {
+        const q = document.getElementById('pickerSearch').value.toLowerCase();
+        renderPicker(q ? allProducts.filter(p => (p.name || '').toLowerCase().includes(q)) : allProducts);
+    }
+
+    /* ====================================================
+       LOAD EVENTS
+    ================================================== */
+    async function loadEvents() {
+        try {
+            const r = await apiFetch('/api/events');
+            if (!r.ok) throw new Error();
+            const data = await r.json();
+            if (data?.success === false) {
+                throw new Error(data?.message || 'Không tải được sự kiện');
+            }
+            allEvents = Array.isArray(data) ? data : (data.data ?? data.items ?? []);
+            renderStats();
+            renderTable();
+        } catch {
+            document.getElementById('eventTableBody').innerHTML = `
+                <tr><td colspan="6">
+                    <div class="empty-state">
+                        <div class="icon">⚠️</div>
+                        <p>Không tải được dữ liệu. Vui lòng thử lại.</p>
+                    </div>
+                </td></tr>`;
+        }
+    }
+
+    /* ====================================================
+       RENDER STATS
+    ================================================== */
+    function renderStats() {
+        const now = new Date();
+        const total    = allEvents.length;
+        const active   = allEvents.filter(e => new Date(e.startDate) <= now && new Date(e.endDate) >= now).length;
+        const upcoming = allEvents.filter(e => new Date(e.startDate) > now).length;
+        const ended    = allEvents.filter(e => new Date(e.endDate) < now).length;
+
+        document.getElementById('st-total').textContent    = total;
+        document.getElementById('st-active').textContent   = active;
+        document.getElementById('st-upcoming').textContent = upcoming;
+        document.getElementById('st-ended').textContent    = ended;
+    }
+
+    /* ====================================================
+       RENDER TABLE
+    ================================================== */
+    function getStatus(e) {
+        const now   = new Date();
+        const start = new Date(e.startDate);
+        const end   = new Date(e.endDate);
+        if (start > now)  return { cls: 'upcoming', label: 'Sắp diễn ra' };
+        if (end < now)    return { cls: 'ended',    label: 'Đã kết thúc' };
+        return               { cls: 'active',   label: 'Đang diễn ra' };
+    }
+
+    function fmtDate(d) {
+        if (!d) return '—';
+        const dt = new Date(d);
+        return `<strong>${dt.toLocaleDateString('vi-VN')}</strong><span style="color:var(--muted);font-size:12px"> ${dt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</span>`;
+    }
+
+    function renderTable() {
+        const q = (document.getElementById('searchInput')?.value || '').toLowerCase();
+        const filtered = q ? allEvents.filter(e => (e.name || '').toLowerCase().includes(q)) : allEvents;
+
+        const totalPages = Math.ceil(filtered.length / perPage);
+        const slice      = filtered.slice((page - 1) * perPage, page * perPage);
+        const tbody      = document.getElementById('eventTableBody');
+
+        if (!slice.length) {
+            tbody.innerHTML = `<tr><td colspan="6">
+                <div class="empty-state">
+                    <div class="icon">🎉</div>
+                    <p>Chưa có sự kiện nào. Hãy tạo sự kiện đầu tiên!</p>
+                </div></td></tr>`;
+            document.getElementById('pagination').innerHTML = '';
+            return;
+        }
+
+        tbody.innerHTML = slice.map(ev => {
+            const st = getStatus(ev);
+            const prods = ev.eventProducts ?? [];
+            const shown  = prods.slice(0, 2);
+            const more   = prods.length - 2;
+            const chips  = shown.map(ep => {
+                const name = ep.product?.name ?? (allProducts.find(p => p.id === ep.productId)?.name) ?? ep.productId;
+                return `<span class="chip">${name}</span>`;
+            }).join('');
+            const moreChip = more > 0 ? `<span class="chip-more">+${more}</span>` : '';
+
+            return `
+            <tr>
+                <td><div class="event-name"><span class="event-dot dot-${st.cls}"></span>${ev.name ?? '(Chưa đặt tên)'}</div></td>
+                <td><span class="badge badge-${st.cls}">${st.label}</span></td>
+                <td>
+                    ${prods.length
+                        ? `<div class="product-chips">${chips}${moreChip}</div>`
+                        : '<span style="color:var(--muted);font-size:12px">Chưa có</span>'
+                    }
+                </td>
+                <td class="date-text">${fmtDate(ev.startDate)}</td>
+                <td class="date-text">${fmtDate(ev.endDate)}</td>
+                <td>
+                    <div class="action-group">
+                        <button class="btn-icon" title="Chỉnh sửa" onclick='openEdit(${JSON.stringify(ev)})'>✏️</button>
+                        <button class="btn-icon del" title="Xóa" onclick="deleteEvent('${ev.id}')">🗑</button>
+                    </div>
+                </td>
+            </tr>`;
+        }).join('');
+
+        // Pagination
+        const pg = document.getElementById('pagination');
+        if (totalPages <= 1) { pg.innerHTML = ''; return; }
+        pg.innerHTML = Array.from({ length: totalPages }, (_, i) =>
+            `<button class="page-btn ${i + 1 === page ? 'active' : ''}" onclick="gotoPage(${i + 1})">${i + 1}</button>`
+        ).join('');
+    }
+
+    function filterTable() { page = 1; renderTable(); }
+    function gotoPage(p) { page = p; renderTable(); }
+
+    // datetime-local trả về giờ local (VN). DB đang dùng datetime không timezone,
+    // nên gửi chuỗi local, không dùng toISOString() để tránh lệch -7 giờ.
+    function toLocalApiDateTime(inputValue) {
+        if (!inputValue) return null; // yyyy-MM-ddTHH:mm
+        return `${inputValue}:00`;    // yyyy-MM-ddTHH:mm:ss
+    }
+
+    /* ====================================================
+       CREATE EVENT
+    ================================================== */
+    async function handleCreateEvent() {
+        if (!getStaffToken()) {
+            toast('Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại admin/staff.', 'error');
+            return;
+        }
+
+        const name      = document.getElementById('f-name').value.trim();
+        const startRaw  = document.getElementById('f-start').value;
+        const endRaw    = document.getElementById('f-end').value;
+        const discountRaw = document.getElementById('f-discount-percent').value.trim();
+        const notifBody = document.getElementById('f-notif-body').value.trim();
+        const discountPercent = parseInt(discountRaw || '0', 10);
+
+        // Validate
+        if (!name)             return toast('Vui lòng nhập tên sự kiện', 'error');
+        if (!startRaw)         return toast('Vui lòng chọn ngày bắt đầu', 'error');
+        if (!endRaw)           return toast('Vui lòng chọn ngày kết thúc', 'error');
+        if (new Date(endRaw) <= new Date(startRaw))
+                               return toast('Ngày kết thúc phải sau ngày bắt đầu', 'error');
+        if (!discountRaw)      return toast('Vui lòng nhập mức giảm giá (%)', 'error');
+        if (Number.isNaN(discountPercent) || discountPercent < 1 || discountPercent > 100)
+                               return toast('Mức giảm phải từ 1 đến 100%', 'error');
+        if (selectedIds.size === 0) return toast('Vui lòng chọn ít nhất 1 sản phẩm', 'error');
+
+        setLoading(true);
+
+        try {
+            // 1. Create event
+            const evRes = await apiFetch('/api/events', {
+                method: 'POST',
+                body: JSON.stringify({
+                    name,
+                    startDate: toLocalApiDateTime(startRaw),
+                    endDate:   toLocalApiDateTime(endRaw),
+                    discountPercent,
+                    productIds: Array.from(selectedIds),
+                    notifyUsers: false
+                })
+            });
+
+            if (evRes.status === 401) throw new Error('Bạn chưa đăng nhập hoặc token đã hết hạn');
+            if (!evRes.ok) throw new Error(await evRes.text());
+            const evData  = await evRes.json();
+            const eventId = evData.id ?? evData.data?.id;
+
+            // 2. Push notification to all users
+            const notifTitle = `${name}`;
+            const notifMsg   = notifBody || `Sự kiện "${name}" đã bắt đầu! Đừng bỏ lỡ ưu đãi hấp dẫn.`;
+
+            let notifyText = '';
+            try {
+                const notifyRes = await apiFetch('/api/notifications', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        allUsers: 'true',
+                        type:     'event',
+                        title:    notifTitle,
+                        body:     notifMsg,
+                        data:     JSON.stringify({ eventId, type: 'discount_event' })
+                    })
+                });
+
+                if (notifyRes.ok) {
+                    try {
+                        const countRes = await apiFetch('/api/users/count');
+                        const countData = countRes.ok ? await countRes.json() : null;
+                        const count = countData?.count ?? 'tất cả';
+                        notifyText = ` & thông báo đến ${count} khách hàng`;
+                    } catch {
+                        notifyText = ' & đã gửi thông báo';
+                    }
+                } else {
+                    notifyText = ' (không gửi được thông báo)';
+                }
+            } catch {
+                notifyText = ' (không gửi được thông báo)';
+            }
+
+            toast(`Đã tạo sự kiện${notifyText}!`, 'success');
+            resetForm();
+            await loadEvents();
+        } catch (e) {
+            console.error(e);
+            toast('Tạo sự kiện thất bại: ' + (e.message ?? 'Lỗi server'), 'error');
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    function setLoading(on) {
+        const btn = document.getElementById('submitBtn');
+        const lbl = document.getElementById('submitLabel');
+        btn.disabled = on;
+        lbl.innerHTML = on
+            ? `<div class="spin"></div> Đang xử lý...`
+            : `🚀 TẠO SỰ KIỆN`;
+    }
+
+    function resetForm() {
+        ['f-name', 'f-start', 'f-end', 'f-discount-percent', 'f-notif-body'].forEach(id => {
+            document.getElementById(id).value = '';
+        });
+        selectedIds.clear();
+        renderPicker(allProducts);
+    }
+
+    /* ====================================================
+       EDIT EVENT
+    ================================================== */
+    function openEdit(ev) {
+        document.getElementById('edit-id').value    = ev.id;
+        document.getElementById('edit-name').value  = ev.name ?? '';
+        document.getElementById('edit-start').value = ev.startDate ? ev.startDate.slice(0, 16) : '';
+        document.getElementById('edit-end').value   = ev.endDate   ? ev.endDate.slice(0, 16)   : '';
+        document.getElementById('editModal').classList.add('open');
+    }
+
+    function closeModal() {
+        document.getElementById('editModal').classList.remove('open');
+    }
+
+    async function saveEdit() {
+        const id    = document.getElementById('edit-id').value;
+        const name  = document.getElementById('edit-name').value.trim();
+        const start = document.getElementById('edit-start').value;
+        const end   = document.getElementById('edit-end').value;
+
+        if (!name) return toast('Tên sự kiện không được để trống', 'error');
+        if (end && start && new Date(end) <= new Date(start))
+            return toast('Ngày kết thúc phải sau ngày bắt đầu', 'error');
+
+        try {
+            const r = await apiFetch('/api/events/' + id, {
+                method: 'PUT',
+                body: JSON.stringify({
+                    name,
+                    startDate: start ? toLocalApiDateTime(start) : undefined,
+                    endDate:   end   ? toLocalApiDateTime(end)   : undefined
+                })
+            });
+            if (!r.ok) throw new Error();
+            toast('Đã cập nhật sự kiện', 'success');
+            closeModal();
+            await loadEvents();
+        } catch {
+            toast('Cập nhật thất bại', 'error');
+        }
+    }
+
+    /* ====================================================
+       DELETE EVENT
+    ================================================== */
+    async function deleteEvent(id) {
+        if (!confirm('Xóa sự kiện này? Hành động không thể hoàn tác.')) return;
+        try {
+            const r = await apiFetch('/api/events/' + id, { method: 'DELETE' });
+            if (r.status === 401) throw new Error('Bạn chưa đăng nhập hoặc token đã hết hạn');
+            if (!r.ok) {
+                let msg = '';
+                try {
+                    const data = await r.json();
+                    msg = data?.message || data?.errors || JSON.stringify(data);
+                } catch {
+                    msg = await r.text();
+                }
+                throw new Error(msg || `HTTP ${r.status}`);
+            }
+            toast('Đã xóa sự kiện', 'success');
+            await loadEvents();
+        } catch (e) {
+            toast('Xóa thất bại: ' + (e?.message || 'Lỗi không xác định'), 'error');
+        }
+    }
+
+    /* ====================================================
+       TOAST
+    ================================================== */
+    let toastTimer;
+    function toast(msg, type = 'success') {
+        const el   = document.getElementById('toast');
+        const icon = document.getElementById('toast-icon');
+        const text = document.getElementById('toast-msg');
+        icon.textContent = type === 'success' ? '✓' : '✕';
+        text.textContent = msg;
+        el.className     = `show ${type}`;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { el.className = ''; }, 3800);
+    }
+
+    /* Close modal on overlay click */
+    document.getElementById('editModal').addEventListener('click', function (e) {
+        if (e.target === this) closeModal();
+    });
+</script>
+</body>
+</html>

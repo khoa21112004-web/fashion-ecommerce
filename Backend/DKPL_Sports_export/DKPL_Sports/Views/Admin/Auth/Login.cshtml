@@ -1,0 +1,184 @@
+﻿@{
+	Layout = null; // Tắt layout chung để làm trang đăng nhập độc lập
+}
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Đăng nhập Quản trị - DKPL Sports</title>
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+	<style>
+		body {
+			background-color: #f8f9fc;
+		}
+
+		.login-card {
+			border-radius: 1rem;
+			border: none;
+			box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+		}
+	</style>
+</head>
+<body>
+
+	<div class="container d-flex justify-content-center align-items-center vh-100">
+		<div class="card login-card" style="width: 100%; max-width: 400px;">
+			<div class="card-body p-5">
+				<div class="text-center mb-4">
+					<h4 class="fw-bold text-primary">DKPL Sports</h4>
+					<p class="text-muted">Đăng nhập hệ thống quản trị</p>
+				</div>
+
+				<form id="loginForm" onsubmit="event.preventDefault(); handleLogin();">
+					<div class="mb-3">
+						<label class="form-label">Email</label>
+						<input type="email" class="form-control" id="loginEmail" required placeholder="admin@domain.com">
+					</div>
+					<div class="mb-3">
+						<label class="form-label">Mật khẩu</label>
+						<input type="password" class="form-control" id="loginPassword" required placeholder="********">
+					</div>
+					<div class="d-flex justify-content-between align-items-center mb-4">
+						<div class="form-check">
+							<input class="form-check-input" type="checkbox" id="rememberMe">
+							<label class="form-check-label text-muted" style="font-size: 0.9rem;" for="rememberMe">Nhớ tài khoản</label>
+						</div>
+						<a href="#" class="text-decoration-none" style="font-size: 0.9rem;" data-bs-toggle="modal" data-bs-target="#forgotPasswordModal">Quên mật khẩu?</a>
+					</div>
+					<button type="submit" class="btn btn-primary w-100 py-2 fw-bold">Đăng Nhập</button>
+				</form>
+			</div>
+		</div>
+	</div>
+
+	<div class="modal fade" id="forgotPasswordModal" tabindex="-1" aria-hidden="true">
+		<div class="modal-dialog">
+			<div class="modal-content">
+				<div class="modal-header">
+					<h5 class="modal-title">Khôi phục mật khẩu</h5>
+					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+				</div>
+				<div class="modal-body">
+					<p class="text-muted small mb-4">Vui lòng nhập Email và Số điện thoại đã đăng ký để xác minh danh tính trước khi đặt lại mật khẩu.</p>
+					<form id="forgotPasswordForm">
+						<div class="mb-3">
+							<label class="form-label">Email</label>
+							<input type="email" class="form-control" id="resetEmail" required>
+						</div>
+						<div class="mb-3">
+							<label class="form-label">Số điện thoại xác minh</label>
+							<input type="text" class="form-control" id="resetPhone" required>
+						</div>
+						<div class="mb-3">
+							<label class="form-label">Mật khẩu mới</label>
+							<input type="password" class="form-control" id="resetNewPassword" required>
+						</div>
+					</form>
+				</div>
+				<div class="modal-footer">
+					<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+					<button type="button" class="btn btn-primary" onclick="handleResetPassword()">Xác nhận đổi</button>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+	<script>
+		function valueOf(id) {
+			return document.getElementById(id)?.value?.trim() || '';
+		}
+
+		function setLoginBusy(isBusy) {
+			const button = document.querySelector('#loginForm button[type="submit"]');
+			if (!button) return;
+			button.disabled = isBusy;
+			button.textContent = isBusy ? 'Đang đăng nhập...' : 'Đăng Nhập';
+		}
+
+		async function postJson(url, data) {
+			const response = await fetch(url, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+				body: JSON.stringify(data)
+			});
+
+			const body = await response.json().catch(() => ({}));
+			if (!response.ok) {
+				throw new Error(body.message || body.title || 'Có lỗi xảy ra!');
+			}
+
+			return body;
+		}
+
+		// XỬ LÝ ĐĂNG NHẬP
+		async function handleLogin() {
+			const email = valueOf('loginEmail');
+			const password = valueOf('loginPassword');
+
+			if (!email || !password) {
+				alert("Vui lòng nhập đầy đủ Email và Mật khẩu!");
+				return;
+			}
+
+			setLoginBusy(true);
+			try {
+				const res = await postJson('/api/auth/staff-login', { email, password });
+				if (res.success) {
+					localStorage.setItem('staffInfo', JSON.stringify(res.user));
+					localStorage.setItem('staffAccessToken', res.accessToken || '');
+					localStorage.setItem('staffRefreshToken', res.refreshToken || '');
+
+					alert("Đăng nhập thành công!");
+					window.location.href = '/Product';
+				}
+			} catch (error) {
+				alert(error.message || "Có lỗi xảy ra!");
+			} finally {
+				setLoginBusy(false);
+			}
+		}
+
+		// XỬ LÝ QUÊN MẬT KHẨU
+		async function handleResetPassword() {
+			const email = valueOf('resetEmail');
+			const phone = valueOf('resetPhone');
+			const newPassword = valueOf('resetNewPassword');
+
+			if (!email || !phone || !newPassword) {
+				alert("Vui lòng nhập đủ thông tin!");
+				return;
+			}
+
+			try {
+				const res = await postJson('/api/auth/staff-reset-password', {
+					email,
+					phone,
+					newPassword
+				});
+				if (res.success) {
+					alert(res.message || "Đổi mật khẩu thành công!");
+					const modal = bootstrap.Modal.getInstance(document.getElementById('forgotPasswordModal'));
+					modal?.hide();
+				}
+			} catch (error) {
+				alert(error.message || "Đổi mật khẩu thất bại!");
+			}
+		}
+
+		// Tự động kiểm tra: Nếu đã đăng nhập rồi thì đá thẳng vào trang trong
+		document.addEventListener('DOMContentLoaded', function() {
+			const loggedInUser = localStorage.getItem('staffInfo');
+			if (loggedInUser) {
+				// window.location.href = '/Product';
+			}
+		});
+	</script>
+
+</body>
+</html>

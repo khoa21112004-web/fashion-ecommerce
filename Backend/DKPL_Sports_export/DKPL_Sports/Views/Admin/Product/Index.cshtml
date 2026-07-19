@@ -1,0 +1,476 @@
+@{
+	ViewData["Title"] = "Quản lý Sản phẩm";
+	Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<style>
+	.input-group-add .btn {
+		padding: 0.375rem 0.6rem;
+	}
+
+	.quick-add-form {
+		display: none;
+		background: #f8f9fa;
+		border: 1px solid #dee2e6;
+		border-radius: 6px;
+		padding: 10px 12px;
+		margin-top: 6px;
+	}
+
+		.quick-add-form.show {
+			display: flex;
+			gap: 8px;
+			align-items: center;
+		}
+
+	.badge-id {
+		font-size: 0.72em;
+		color: #6c757d;
+	}
+</style>
+
+<div class="d-flex justify-content-between align-items-center mb-4 mt-3">
+	<h2 class="h4 mb-0 text-gray-800">Danh sách Sản phẩm thể thao</h2>
+	<button class="btn btn-primary" onclick="openCreateModal()">
+		<i class="fas fa-plus"></i> Thêm Sản Phẩm Mới
+	</button>
+</div>
+
+<div class="card shadow-sm border-0">
+	<div class="card-body p-0">
+		<table class="table table-hover align-middle mb-0">
+			<thead class="table-light">
+				<tr>
+					<th>Mã SP</th>
+					<th>Hình ảnh</th>
+					<th>Tên Sản Phẩm</th>
+					<th>Danh mục</th>
+					<th>Thương hiệu</th>
+					<th>Trạng Thái</th>
+					<th class="text-end pe-4">Thao tác</th>
+				</tr>
+			</thead>
+			<tbody id="productTableBody">
+				<tr><td colspan="7" class="text-center py-4">Đang tải dữ liệu...</td></tr>
+			</tbody>
+		</table>
+	</div>
+</div>
+
+<!-- ===== MODAL SẢN PHẨM ===== -->
+<div class="modal fade" id="productModal" tabindex="-1" aria-hidden="true">
+	<div class="modal-dialog modal-xl">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h5 class="modal-title" id="modalTitle">Thêm Sản Phẩm</h5>
+				<button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+			</div>
+			<div class="modal-body">
+				<div id="productForm">
+					<input type="hidden" id="Id">
+
+					<div class="row">
+						<div class="col-md-6 mb-3">
+							<label class="form-label">Tên sản phẩm <span class="text-danger">*</span></label>
+							<input type="text" class="form-control" id="Name" required>
+						</div>
+						<div class="col-md-6 mb-3">
+							<label class="form-label">Trạng thái bán</label>
+							<select class="form-select" id="IsActive">
+								<option value="true">Đang bán</option>
+								<option value="false">Ngừng bán</option>
+							</select>
+						</div>
+					</div>
+
+					<div class="mb-3">
+						<label class="form-label">Mô tả</label>
+						<textarea class="form-control" id="Description" rows="2"></textarea>
+					</div>
+
+					<div class="row">
+						<!-- DANH MỤC -->
+						<div class="col-md-6 mb-3">
+							<label class="form-label">Danh mục <span class="text-muted small">(Category)</span></label>
+							<div class="input-group input-group-add">
+								<select class="form-select" id="CategoryId"></select>
+								<button class="btn btn-outline-secondary" type="button" title="Thêm danh mục mới" onclick="toggleQuickAdd('category')">
+									<i class="fas fa-plus"></i>
+								</button>
+							</div>
+							<div class="quick-add-form" id="qaCategory">
+								<input type="text" class="form-control form-control-sm" id="qaCategoryName" placeholder="Tên danh mục mới">
+								<button class="btn btn-sm btn-success" onclick="quickAdd('category')">Lưu</button>
+								<button class="btn btn-sm btn-light" onclick="toggleQuickAdd('category')">Hủy</button>
+							</div>
+						</div>
+
+						<!-- THƯƠNG HIỆU -->
+						<div class="col-md-6 mb-3">
+							<label class="form-label">Thương hiệu <span class="text-muted small">(Brand)</span></label>
+							<div class="input-group input-group-add">
+								<select class="form-select" id="BrandId"></select>
+								<button class="btn btn-outline-secondary" type="button" title="Thêm thương hiệu mới" onclick="toggleQuickAdd('brand')">
+									<i class="fas fa-plus"></i>
+								</button>
+							</div>
+							<div class="quick-add-form" id="qaBrand">
+								<input type="text" class="form-control form-control-sm" id="qaBrandName" placeholder="Tên thương hiệu mới">
+								<button class="btn btn-sm btn-success" onclick="quickAdd('brand')">Lưu</button>
+								<button class="btn btn-sm btn-light" onclick="toggleQuickAdd('brand')">Hủy</button>
+							</div>
+						</div>
+					</div>
+
+					<div class="row">
+						<!-- MÔN THỂ THAO -->
+						<div class="col-md-6 mb-3">
+							<label class="form-label">Môn thể thao <span class="text-muted small">(Sport)</span></label>
+							<div class="input-group input-group-add">
+								<select class="form-select" id="SportId"></select>
+								<button class="btn btn-outline-secondary" type="button" title="Thêm môn thể thao mới" onclick="toggleQuickAdd('sport')">
+									<i class="fas fa-plus"></i>
+								</button>
+							</div>
+							<div class="quick-add-form" id="qaSport">
+								<input type="text" class="form-control form-control-sm" id="qaSportName" placeholder="Tên môn thể thao mới">
+								<button class="btn btn-sm btn-success" onclick="quickAdd('sport')">Lưu</button>
+								<button class="btn btn-sm btn-light" onclick="toggleQuickAdd('sport')">Hủy</button>
+							</div>
+						</div>
+
+						<!-- CHẤT LIỆU -->
+						<div class="col-md-6 mb-3">
+							<label class="form-label">Chất liệu <span class="text-muted small">(Material)</span></label>
+							<div class="input-group input-group-add">
+								<select class="form-select" id="MaterialId"></select>
+								<button class="btn btn-outline-secondary" type="button" title="Thêm chất liệu mới" onclick="toggleQuickAdd('material')">
+									<i class="fas fa-plus"></i>
+								</button>
+							</div>
+							<div class="quick-add-form" id="qaMaterial">
+								<input type="text" class="form-control form-control-sm" id="qaMaterialName" placeholder="Tên chất liệu mới">
+								<button class="btn btn-sm btn-success" onclick="quickAdd('material')">Lưu</button>
+								<button class="btn btn-sm btn-light" onclick="toggleQuickAdd('material')">Hủy</button>
+							</div>
+						</div>
+					</div>
+
+					<div class="row">
+						<!-- KIỂU CỔ -->
+						<div class="col-md-6 mb-3">
+							<label class="form-label">Kiểu cổ áo <span class="text-muted small">(Neck Style)</span></label>
+							<div class="input-group input-group-add">
+								<select class="form-select" id="NeckStyleId"></select>
+								<button class="btn btn-outline-secondary" type="button" title="Thêm kiểu cổ mới" onclick="toggleQuickAdd('neckstyle')">
+									<i class="fas fa-plus"></i>
+								</button>
+							</div>
+							<div class="quick-add-form" id="qaNeckstyle">
+								<input type="text" class="form-control form-control-sm" id="qaNeckstyleName" placeholder="Tên kiểu cổ mới">
+								<button class="btn btn-sm btn-success" onclick="quickAdd('neckstyle')">Lưu</button>
+								<button class="btn btn-sm btn-light" onclick="toggleQuickAdd('neckstyle')">Hủy</button>
+							</div>
+						</div>
+
+						<!-- KIỂU TAY -->
+						<div class="col-md-6 mb-3">
+							<label class="form-label">Kiểu tay áo <span class="text-muted small">(Sleeve Style)</span></label>
+							<div class="input-group input-group-add">
+								<select class="form-select" id="SleeveStyleId"></select>
+								<button class="btn btn-outline-secondary" type="button" title="Thêm kiểu tay mới" onclick="toggleQuickAdd('sleevestyle')">
+									<i class="fas fa-plus"></i>
+								</button>
+							</div>
+							<div class="quick-add-form" id="qaSleevestyle">
+								<input type="text" class="form-control form-control-sm" id="qaSleevestyleName" placeholder="Tên kiểu tay mới">
+								<button class="btn btn-sm btn-success" onclick="quickAdd('sleevestyle')">Lưu</button>
+								<button class="btn btn-sm btn-light" onclick="toggleQuickAdd('sleevestyle')">Hủy</button>
+							</div>
+						</div>
+					</div>
+
+					<div class="mb-3 border-top pt-3">
+						<label class="form-label fw-bold">Hình ảnh sản phẩm</label>
+						<input type="file" class="form-control mb-2" id="UploadImages" multiple accept="image/*">
+						<small class="text-muted">Chọn nhiều ảnh cùng lúc. Ảnh cũ (nếu có) sẽ hiển thị bên dưới:</small>
+						<div id="imagePreviewContainer" class="d-flex flex-wrap gap-2 mt-2"></div>
+					</div>
+				</div>
+			</div>
+			<div class="modal-footer">
+				<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+				<button type="button" class="btn btn-primary" onclick="saveProduct()">
+					<i class="fas fa-save"></i> Lưu Sản Phẩm
+				</button>
+			</div>
+		</div>
+	</div>
+</div>
+
+@section Scripts {
+	<script>
+		const apiUrl = '/api/products';
+		const imgApiUrl = '/api/productimages';
+		const noImg = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="#f0f0f0"/><line x1="0" y1="0" x2="200" y2="200" stroke="#ccc" stroke-width="2"/><line x1="200" y1="0" x2="0" y2="200" stroke="#ccc" stroke-width="2"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#999" font-size="14">No Image</text></svg>');
+
+		// Config cho từng loại quick-add
+		const qaConfig = {
+			category:    { api: '/api/categories',   selectId: 'CategoryId',    inputId: 'qaCategoryName',   qaId: 'qaCategory' },
+			brand:       { api: '/api/brands',        selectId: 'BrandId',       inputId: 'qaBrandName',      qaId: 'qaBrand' },
+			sport:       { api: '/api/sports',        selectId: 'SportId',       inputId: 'qaSportName',      qaId: 'qaSport' },
+			material:    { api: '/api/materials',     selectId: 'MaterialId',    inputId: 'qaMaterialName',   qaId: 'qaMaterial' },
+			neckstyle:   { api: '/api/neckstyles',    selectId: 'NeckStyleId',   inputId: 'qaNeckstyleName',  qaId: 'qaNeckstyle' },
+			sleevestyle: { api: '/api/sleevestyles',   selectId: 'SleeveStyleId', inputId: 'qaSleevestyleName',qaId: 'qaSleevestyle' },
+		};
+
+		$(document).ready(function () {
+			loadProducts();
+		});
+
+		function loadDropdowns() {
+			Object.entries(qaConfig).forEach(([key, cfg]) => {
+				loadSelectOptions(cfg.api, cfg.selectId);
+			});
+		}
+
+		function loadSelectOptions(apiEndpoint, selectId, selectedValue) {
+			$.get(apiEndpoint, function (data) {
+				let html = '<option value="">-- Chọn --</option>';
+				data.forEach(item => {
+					let sel = (selectedValue && item.id == selectedValue) ? 'selected' : '';
+					html += `<option value="${item.id}" ${sel}>${item.name} <span class="badge-id">(${item.id})</span></option>`;
+				});
+				$('#' + selectId).html(html);
+			});
+		}
+
+		function toggleQuickAdd(type) {
+			let cfg = qaConfig[type];
+			let $qa = $('#' + cfg.qaId);
+			$qa.toggleClass('show');
+			if ($qa.hasClass('show')) {
+				$('#' + cfg.inputId).val('').focus();
+			}
+		}
+
+		function quickAdd(type) {
+			let cfg = qaConfig[type];
+			let name = $('#' + cfg.inputId).val().trim();
+			if (!name) { alert('Vui lòng nhập tên!'); return; }
+
+			$.ajax({
+				url: cfg.api,
+				type: 'POST',
+				contentType: 'application/json',
+				data: JSON.stringify({ name: name }),
+				success: function (newItem) {
+					// Reload dropdown và chọn item vừa tạo
+					loadSelectOptions(cfg.api, cfg.selectId, newItem.id);
+					$('#' + cfg.inputId).val('');
+					$('#' + cfg.qaId).removeClass('show');
+				},
+				error: function (xhr) {
+					let msg = 'Lỗi khi thêm mới! Status: ' + xhr.status;
+					try {
+						let resp = JSON.parse(xhr.responseText);
+						if (resp.error) msg += '\nChi tiết: ' + resp.error;
+						if (resp.inner) msg += '\n' + resp.inner;
+					} catch(e) {
+						if (xhr.responseText) msg += '\n' + xhr.responseText.substring(0, 300);
+					}
+					alert(msg);
+				}
+			});
+		}
+
+		function loadProducts() {
+			$.ajax({
+				url: apiUrl,
+				type: 'GET',
+				success: function (data) {
+					let html = '';
+					if (!data || data.length === 0) {
+						html = '<tr><td colspan="7" class="text-center py-4">Chưa có dữ liệu.</td></tr>';
+					} else {
+						data.forEach(item => {
+							let isChecked = item.isActive ? 'checked' : '';
+							let categoryName = item.categoryName || item.categoryId || 'N/A';
+							let brandName = item.brandName || item.brandId || 'N/A';
+							let statusLabel = item.isActive ? 'Đang bán' : 'Ngừng bán';
+							let firstImage = (item.productImages && item.productImages.length > 0)
+								? item.productImages[0].imageUrl
+								: noImg;
+
+							html += `
+								<tr>
+									<td><small class="text-muted">${item.id}</small></td>
+									<td><img src="${firstImage}" alt="img" style="width:50px;height:50px;object-fit:cover;border-radius:4px;" onerror="this.src=noImg"></td>
+									<td><strong>${item.name}</strong></td>
+									<td>${categoryName}</td>
+									<td>${brandName}</td>
+									<td>
+										<div class="form-check form-switch">
+											<input class="form-check-input" type="checkbox" id="status_${item.id}" ${isChecked} onchange="toggleStatus('${item.id}', this.checked)">
+											<label class="form-check-label" for="status_${item.id}">${statusLabel}</label>
+										</div>
+									</td>
+									<td class="text-end pe-4">
+										<button class="btn btn-sm btn-outline-info me-1" onclick="editProduct('${item.id}')" title="Sửa"><i class="fas fa-edit"></i></button>
+										<button class="btn btn-sm btn-outline-danger" onclick="deleteProduct('${item.id}')" title="Xóa"><i class="fas fa-trash"></i></button>
+									</td>
+								</tr>
+							`;
+						});
+					}
+					$('#productTableBody').html(html);
+				},
+				error: function(err) {
+					$('#productTableBody').html('<tr><td colspan="7" class="text-center py-4 text-danger">Lỗi tải dữ liệu: ' + (err.status || '') + ' ' + (err.statusText || '') + '</td></tr>');
+				}
+			});
+		}
+
+		function openCreateModal() {
+			$('#modalTitle').text('Thêm Sản Phẩm Mới');
+			$('#Id').val('');
+			$('#Name').val('');
+			$('#Description').val('');
+			$('#IsActive').val('true');
+			$('#UploadImages').val('');
+			$('#imagePreviewContainer').empty();
+			// Ẩn tất cả quick-add forms
+			$('.quick-add-form').removeClass('show');
+			loadDropdowns();
+			$('#productModal').modal('show');
+		}
+
+		function editProduct(id) {
+			$('#modalTitle').text('Cập nhật Sản Phẩm');
+			$('#imagePreviewContainer').empty();
+			$('#UploadImages').val('');
+			$('.quick-add-form').removeClass('show');
+			loadDropdowns();
+
+			$.get(`${apiUrl}/${id}`, function (product) {
+				$('#Id').val(product.id);
+				$('#Name').val(product.name);
+				$('#Description').val(product.description);
+				$('#IsActive').val(product.isActive ? 'true' : 'false');
+
+				// Set selected values sau khi dropdown đã load
+						setTimeout(() => {
+			if (product.categoryId) $('#CategoryId').val(product.categoryId);
+			if (product.brandId) $('#BrandId').val(product.brandId);
+			if (product.sportId) $('#SportId').val(product.sportId);
+
+			if (product.materialId) $('#MaterialId').val(product.materialId);
+			if (product.neckStyleId) $('#NeckStyleId').val(product.neckStyleId);
+			if (product.sleeveStyleId) $('#SleeveStyleId').val(product.sleeveStyleId);
+		}, 400);
+
+				if (product.productImages && product.productImages.length > 0) {
+					product.productImages.forEach(img => {
+						let imgHtml = `
+							<div class="position-relative" id="imgBox_${img.id}">
+								<img src="${img.imageUrl}" style="width:80px;height:80px;object-fit:cover;border-radius:4px;border:1px solid #ccc;" onerror="this.src=noImg">
+								<button type="button" class="btn btn-sm btn-danger position-absolute top-0 start-100 translate-middle rounded-circle"
+									style="width:24px;height:24px;padding:0;line-height:1;"
+									onclick="deleteExistingImage('${img.id}')">&times;</button>
+							</div>
+						`;
+						$('#imagePreviewContainer').append(imgHtml);
+					});
+				}
+
+				$('#productModal').modal('show');
+			});
+		}
+
+		function saveProduct() {
+			let id = $('#Id').val();
+			let name = $('#Name').val().trim();
+			if (!name) { alert('Vui lòng nhập tên sản phẩm!'); return; }
+
+			let formData = new FormData();
+			if (id) formData.append('Id', id);
+			formData.append('Name', name);
+			formData.append('Description', $('#Description').val() || '');
+			formData.append('CategoryId', $('#CategoryId').val() || '');
+			formData.append('BrandId', $('#BrandId').val() || '');
+			formData.append('SportId', $('#SportId').val() || '');
+					formData.append('MaterialId', $('#MaterialId').val() || '');
+			formData.append('NeckStyleId', $('#NeckStyleId').val() || '');
+			formData.append('SleeveStyleId', $('#SleeveStyleId').val() || '');
+			formData.append('IsActive', $('#IsActive').val() === 'true');
+
+			let files = $('#UploadImages')[0].files;
+			for (let i = 0; i < files.length; i++) {
+				formData.append('uploadImages', files[i]);
+			}
+
+			const isUpdate = id !== '';
+			const type = isUpdate ? 'PUT' : 'POST';
+			const url = isUpdate ? `${apiUrl}/${id}` : apiUrl;
+
+			$.ajax({
+				url: url,
+				type: type,
+				data: formData,
+				processData: false,
+				contentType: false,
+				success: function () {
+					$('#productModal').modal('hide');
+					loadProducts();
+				},
+				error: function (xhr) {
+					let msg = 'Lỗi khi lưu dữ liệu! Status: ' + xhr.status + ' ' + xhr.statusText;
+					try {
+						let resp = JSON.parse(xhr.responseText);
+						if (resp.error) msg += '\nLỗi: ' + resp.error;
+						if (resp.inner) msg += '\nChi tiết: ' + resp.inner;
+						if (resp.stack) msg += '\nStack: ' + (Array.isArray(resp.stack) ? resp.stack.join(' | ') : resp.stack);
+					} catch(e) {
+						if (xhr.responseText) msg += '\n' + xhr.responseText.substring(0, 500);
+					}
+					console.error('Save product error:', xhr);
+					alert(msg);
+				}
+			});
+		}
+
+		function deleteProduct(id) {
+			if (confirm('Bạn có chắc chắn muốn xóa sản phẩm này?')) {
+				$.ajax({
+					url: `${apiUrl}/${id}`,
+					type: 'DELETE',
+					success: function () { loadProducts(); }
+				});
+			}
+		}
+
+		function toggleStatus(id, newStatus) {
+			$.ajax({
+				url: `${apiUrl}/${id}`,
+				type: 'PUT',
+				contentType: 'application/json',
+				data: JSON.stringify({ id: id, isActive: newStatus }),
+				success: function () {
+					$(`#status_${id}`).siblings('label').text(newStatus ? 'Đang bán' : 'Ngừng bán');
+				}
+			});
+		}
+
+		function deleteExistingImage(imageId) {
+			if (confirm('Xóa ảnh này ngay lập tức?')) {
+				$.ajax({
+					url: `${imgApiUrl}/${imageId}`,
+					type: 'DELETE',
+					success: function () {
+						$(`#imgBox_${imageId}`).remove();
+					}
+				});
+			}
+		}
+	</script>
+}
